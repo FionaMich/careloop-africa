@@ -6,7 +6,7 @@ COMPOSE := docker compose
 MARKET ?= ke
 SLN := CareLoopAfrica.slnx
 
-.PHONY: help up down build new-service seed test test-edge test-e2e test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile video
+.PHONY: help up down build new-service seed test test-edge test-e2e test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile test-o3 video
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -75,6 +75,9 @@ mobile: ## Start the patient app with Expo (EXPO_PUBLIC_API_URL defaults to http
 
 test-mobile: ## Patient app unit tests: red-flag rules, sync queue, lock and wipe (no device needed)
 	cd apps/mobile && npm install --no-audit --no-fund && npm test
+
+test-o3: ## OpenMRS 3 module tests: worklist order, deadline words, close-with-evidence rule (Node only, no OpenMRS tooling)
+	node --test apps/o3-open-loops/src/*.test.ts
 
 video: ## Narrate and render the demo video with ElevenLabs and Remotion (ELEVENLABS_API_KEY in video/.env)
 	$(MAKE) -C video

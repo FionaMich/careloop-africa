@@ -127,7 +127,7 @@ public sealed class LoopRulesTests
     {
         var text = LoopSummaryGuard.UserMessage(Input());
         Assert.DoesNotContain("Otieno", text);
-        Assert.DoesNotContain("+254", text);
+        Assert.DoesNotContain("+", text); // no phone number in any form
         Assert.Contains("[L1] type=high-viral-load", text);
     }
 }

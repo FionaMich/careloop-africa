@@ -60,6 +60,8 @@ jobs:
         run: for m in ke za ng; do MARKET=$m dotnet test markets/CareLoop.Markets.Tests/CareLoop.Markets.Tests.csproj -c Release --no-build; done
       - name: design tokens meet WCAG AA
         run: node --test apps/design-tokens/contrast.test.mjs
+      - name: OpenMRS 3 module logic
+        run: node --test apps/o3-open-loops/src/*.test.ts
       - name: edge-case report
         run: |
           set -o pipefail

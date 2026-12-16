@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.openmrs.org/routes.schema.json",
+  "backendDependencies": { "fhir2": ">=2.0.0" },
+  "pages": [
+    { "component": "worklist", "route": "open-loops", "online": true, "offline": false }
+  ],
+  "extensions": [
+    { "name": "open-loops-panel", "component": "openLoopsPanel", "slot": "patient-chart-summary-dashboard-slot", "order": 0, "online": true, "offline": false },
+    { "name": "open-loops-link", "component": "worklistLink", "slot": "homepage-dashboard-slot", "meta": { "name": "open-loops", "title": "Open loops", "slot": "open-loops-slot" } }
+  ]
+}
