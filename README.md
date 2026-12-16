@@ -1,111 +1,348 @@
 # CareLoop Africa
 
-Closing the loop between the clinic, the community health worker and the patient, on any phone, in Kenya, South Africa and Nigeria. Built on OpenMRS 3. All data is synthetic.
+Closing the loop between the clinic, the community health worker and the patient, on any phone, in Kenya, South Africa and Nigeria. Built on OpenMRS 3, the open-source medical record behind KenyaEMR and Nigeria's NMRS. All data is synthetic.
 
-Status: phase 1 and phase 2 core built on 16 December 2026 in one session; the patient app and the OpenMRS 3 panel module are the next tickets. See [What is built and what is not](#what-is-built-and-what-is-not).
+[![ci](https://github.com/FionaMich/careloop-africa/actions/workflows/ci.yml/badge.svg)](https://github.com/FionaMich/careloop-africa/actions/workflows/ci.yml) [![demo video](https://img.shields.io/badge/demo-2026--12--16-A4472A)](https://github.com/FionaMich/careloop-africa/releases/tag/demo-2026-12-16) ![licence MIT](https://img.shields.io/badge/licence-MIT-1E2340)
 
 ## At a glance
 
-A high blood pressure reading, a high viral load or a community referral is recorded, and then nobody acts on it. CareLoop Africa turns each one into a loop with an owner and a deadline, reminds the right person, and closes it with evidence.
+| | |
+| --- | --- |
+| Problem | A community health promoter measures a blood pressure of 182/112 at home and refers the patient; the patient never arrives and nobody notices. A viral load of 12,000 copies comes back and sits unread until the next routine visit. A missed refill becomes a missed visit becomes a patient lost to follow-up, found weeks later when tracing is hardest. Each is a loop that opened and never closed. |
+| What CareLoop Africa does | Watches OpenMRS 3 for abnormal results, referrals, missed visits and missed refills using rules clinicians own. Each becomes a loop with an owner, a reason, a deadline and an escalation path. Clinicians see every open loop inside the OpenMRS chart and on a facility worklist sorted by urgency. Community health workers get follow-up tasks in the shape their own app already uses. Patients get a discreet SMS, a USSD menu in their language, or an Android app built for cheap phones. Loops close with evidence, and a guarded AI note summarises them for the clinician who approves it. |
+| Shape | Five C# microservices on .NET 10, each with its own PostgreSQL database, talking through versioned events with a transactional outbox and idempotent consumers; a YARP gateway in front; OpenMRS 3 read over FHIR R4 and never written; a React Native patient app; an OpenMRS 3 frontend module; three country packs on one codebase. |
+| Runs on | Docker Compose on a laptop with no internet beyond pulling images (`make up`); Helm charts with a default-deny network policy per service for a cluster. No cloud is used, by design, until the residency questions in ADR 0002 are answered. |
+| AI | One call to Claude through Anthropic's API, synthetic data only, US processing recorded in the residency register. The call receives codes, dates and values, never a name or a phone. Every output line must cite exactly one loop or it is dropped; advice is dropped; a clinician approves before anything is used. Rules decide every flag; the model only summarises. |
+| Proof | 81 automated tests across .NET, the app and the module; 23 edge cases carried as test names with their id; three country packs passing the same 40 contract tests each; a canary patient proving that no patient value reaches a log, event or URL; gitleaks on every push; CI green in 4 minutes 14 seconds with six container images built and scanned. |
 
-- Clinicians see open loops inside OpenMRS 3 and on a facility worklist sorted by urgency.
-- Community health workers get follow-up tasks in the shape their own app (the Community Health Toolkit) already uses, and their referrals arrive at the facility.
-- Patients get a discreet message by SMS, a USSD menu in their own language, or the Android app. A message never names a condition, a medicine, a clinic type or a result; a test fails the build if it does.
-- One codebase, three country packs: `MARKET=ke`, `za` or `ng` changes languages, consent wording, emergency numbers, phone and id formats, timers and thresholds, and nothing in the core.
+Status: built on 16 December 2026 in one working day with Claude Code, following [AGENTS.md](AGENTS.md). "How this was built" below says what exists, with the numbers measured that day; [Future work](#future-work) says what was designed and not finished.
+
+## Platforms and what CareLoop Africa builds on each
+
+| Platform | What it is | What CareLoop Africa builds there | Why this one |
+| --- | --- | --- | --- |
+| OpenMRS 3 | The open-source electronic medical record used across African HIV programmes: KenyaEMR is a distribution of it, Nigeria's NMRS is built on it, and it runs in Rwanda, Mozambique, Uganda, Tanzania and parts of South Africa | A read-only client over its FHIR R4 API (Patient, Observation, Condition, MedicationRequest, Encounter, ServiceRequest), a poller that turns new records into small events, a read-only MCP server scoped by patient, and a frontend module that puts the "Open loops" panel in the chart and a worklist on the home page | A product that asks clinicians to leave their record system does not get used; OpenMRS is the record system |
+| Community Health Toolkit (CHT) | The open-source platform behind Kenya's national eCHIS, used by community health promoters on their own phones | A fake CHT that follows the documented OpenMRS integration shape: a referral arrives as a CHT `data_record`, a follow-up task goes back as a task document, with a cap of eight tasks per promoter per day | The promoter stays in the app the Ministry gave them; the loop reaches them without a new app |
+| SMS and USSD | The channels every phone in the three countries has, including feature phones with no data | A fake gateway with a web phone simulator, approved templates in Kiswahili, English, isiZulu, Hausa, Yoruba and Nigerian Pidgin, consent and opt-out per channel, a USSD menu (next visit, choose a day, call me back), delivery receipts | A smartphone app alone would miss most of the patients who drop out of care |
+| Anthropic (Claude API) | Hosted Claude models | One summarising call behind a guard, with a call card, `inference_geo: "us"`, synthetic data only, logged to `ai_events` | One provider for laptop and demo; the residency consequence is written down in ADR 0003 instead of hidden |
+| Expo (React Native) | Build toolchain for React Native | The patient app "Daily Notes": a discreet name and icon, PIN lock, SQLCipher store with the key in the Android Keystore, offline outbox, Today, Readings with a red-flag path, Visits, Loops, Privacy | One Android codebase for phones with 2 GB of memory and a 360 by 640 screen |
+| GitHub | Source control, Actions, releases | The repository, CI (secret scan and forbidden-files guard, build and test with the edge-case table, patient app tests, six container images built and scanned by Trivy), the demo release with its video | A pushed commit is the only way anything reaches CI or a release |
+| Docker | Containers | Every service as a multi-stage, chiselled, non-root image with a health probe; Compose runs OpenMRS 3 and the whole product on a laptop; Testcontainers starts real PostgreSQL and RabbitMQ for the integration tests | The same image runs in tests, locally and on a cluster |
+
+No paid account was opened. The only key the stack can use is an Anthropic key in a git-ignored `.env`, and everything except the live summary works without it.
 
 ## Architecture
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/architecture/architecture-dark.png">
-  <img alt="CareLoop Africa architecture: clinician, community worker and patients around five .NET services, OpenMRS 3, RabbitMQ, PostgreSQL and one guarded Claude call" src=".github/readme/architecture/architecture-light.png">
+  <img alt="CareLoop Africa architecture. Three people on the left: a clinician inside OpenMRS 3, a community health promoter in the Community Health Toolkit, and a patient with either the Android app or a basic phone on SMS and USSD. The clinician's OpenMRS 3 frontend module, the patient app and the fake SMS and USSD gateway call the YARP gateway over HTTP; the gateway routes to five .NET 10 services, each with its own PostgreSQL database: openmrs-integration, loops, community, messaging and patient-api. openmrs-integration reads OpenMRS 3 over FHIR R4 and never writes to it. The services exchange events through RabbitMQ with a transactional outbox and an idempotent inbox. loops makes one guarded call to Claude through Anthropic's API for the clinician's summary. Every service sends telemetry through an OpenTelemetry collector with a patient-data scrubber in front of every sink." src=".github/readme/architecture/architecture-light.png">
 </picture>
 
-| Part | What it does | Where |
-| --- | --- | --- |
-| `openmrs-integration` | Polls OpenMRS 3 over FHIR R4, publishes small events (ids, codes, values, dates), serves a read-only MCP server | `services/openmrs-integration` |
-| `loops` | The loop state machine, clinician rules, timers and escalation, the worklist, the guarded AI summary | `services/loops` |
-| `community` | The fake Community Health Toolkit: referrals in, follow-up tasks out, a daily cap per worker | `services/community` |
-| `messaging` | SMS and USSD from approved templates, consent and opt-out, the web phone simulator | `services/messaging` |
-| `patient-api` | Device sign-in by SMS code, sync up and down, content-free push, revoke and wipe | `services/patient-api` |
-| `gateway` | YARP: one front door, rate limit, size cap, security headers | `gateway` |
-| `markets/` | The three country packs and the contract tests every pack must pass | `markets` |
-| `openmrs/seed.py` | Deterministic synthetic personas and the canary record into OpenMRS | `openmrs` |
+Drawn from what runs in `docker-compose.yml`, not from the plan. Events carry identifiers, codes, values and dates only. A service that needs a name asks OpenMRS through `openmrs-integration` with the patient's FHIR id, and only the OpenMRS chart ever shows it. Each event is partitioned by patient reference, so one patient's history stays in order while different patients are processed in parallel.
 
-How it runs: [docs/deploy/docker.md](docs/deploy/docker.md) (Compose, the chiselled images, health probes) and [docs/deploy/kubernetes.md](docs/deploy/kubernetes.md) (the Helm charts and how they would run on kind or AKS).
+| Service | Owns | Reads | Publishes |
+| --- | --- | --- | --- |
+| `openmrs-integration` | The last-seen cursor per FHIR resource, recorded responses for tests, the read-only MCP server | OpenMRS 3 over FHIR R4 and REST, signed in with a session (ADR 0005) | `ObservationRecorded`, `EncounterRecorded`, `MedicationRequested`, `ReturnVisitScheduled`, `ServiceRequested` |
+| `loops` | The loop state machine (Pending, Open, Contacted, Scheduled, Escalated, Closed), clinician rules and thresholds, timers and escalation, the worklist, the summary guard and `ai_events` | Events from the other four services | `LoopOpened`, `LoopEscalated`, `LoopClosed`, `CommunityTaskRequested`, `MessageRequested` |
+| `community` | Follow-up tasks, referrals, promoter assignments, the eight-a-day cap | The CHT webhook, `CommunityTaskRequested`, `LoopClosed` | `CommunityReferralReceived`, `CommunityTaskCompleted` |
+| `messaging` | Consents per channel, encrypted phone numbers, approved templates, the USSD session, delivery receipts, the simulator | `MessageRequested`, the gateway webhooks | `MessageSent`, `PatientReplied`, `RescheduleChosen` |
+| `patient-api` | Devices and sessions, the patient's own items (loops, visits, medicines), the client event log | `LoopOpened`, `LoopClosed`, `ReturnVisitScheduled`, `MedicationRequested` | `PatientReadingRecorded`, `PatientRescheduleRequested` |
 
-## Run it
-
-```bash
-cp .env.example .env            # add ANTHROPIC_API_KEY only if you want the live summary; everything else works without it
-make up                         # OpenMRS 3, five services, gateway, RabbitMQ, Postgres (first start pulls about 3 GB)
-make seed                       # Wanjiku, Otieno, Baraka, Thandiwe, Funmilayo and the canary, plus consents and a CHP referral
-open http://localhost:8080/worklist     # the clinician's worklist
-open http://localhost:8080/simulator    # the fake phone: SMS and USSD
-open http://localhost:8090/openmrs/spa  # OpenMRS 3 (demo login admin / Admin123)
-```
-
-Switch country: `make up MARKET=za` or `MARKET=ng`.
-
-## Testing
-
-| Command | What it runs |
-| --- | --- |
-| `make test` | Unit and integration tests (Testcontainers starts real Postgres and RabbitMQ) |
-| `make test-edge` | Only the edge-case tests, printed as a table of ids from [docs/edge-cases.md](docs/edge-cases.md) |
-| `make test MARKET=za` | The same core tests against another country pack |
-| `make test-mcp` | Contract tests for the OpenMRS MCP server: schemas, scopes, refusals, no personal data |
-| `make eval` | The summary guard over the golden set: every advising or ungrounded line dropped |
-| `make test-mobile` | The patient app's Jest tests: red-flag bands, offline outbox, PIN lock and wipe, discreet strings (see [section 09](docs/sections/09-mobile-app.md)) |
-| `make test-all` | Everything, as CI runs it |
-
-Every edge case has an id (`EC-MSG-01`, `EC-LOOP-05`, …), the test is named with it, and the report shows it green or red. The canary patient `Zzyzx-Test` proves no patient value reaches a log, event, trace or URL.
-
-## Why each technology was chosen
+## Why each technology
 
 | Choice | Why |
 | --- | --- |
-| OpenMRS 3 | The open-source medical record behind KenyaEMR and Nigeria's NMRS; read over its FHIR R4 API, its database never touched ([ADR 0001](docs/adr/0001-openmrs-not-openemr.md), [ADR 0005](docs/adr/0005-openmrs-sign-in.md)) |
-| .NET 10 microservices, EF Core, Wolverine, RabbitMQ | One database per service, the outbox so a save and its event cannot disagree, idempotent consumers so a duplicate changes nothing |
-| YARP | One gateway, rate limit and headers in one place |
-| Country packs as JSON | Adding a country is a file, not a branch ([ADR 0004](docs/adr/0004-three-country-packs.md)) |
-| Claude through Anthropic's API | One summarising call, masked inputs, clinician approval, US-only processing on synthetic data ([ADR 0003](docs/adr/0003-model-provider.md)) |
-| React Native with Expo | One Android app for low-end phones, offline-first, encrypted store, PIN lock |
-| SMS and USSD | Reach patients without smartphones or data |
+| OpenMRS 3 rather than OpenEMR | OpenMRS is what the three countries already run in HIV care; the search for African OpenEMR deployments found none (ADR 0001). The FHIR2 module gives a standard R4 surface; its database is never a dependency. |
+| Session sign-in to OpenMRS rather than SMART on FHIR | The SMART-on-FHIR module for OpenMRS 3 is not maintained to a level a product can depend on; the REST session with a dedicated read-only user is (ADR 0005, research item R-02). |
+| .NET 10 minimal APIs, EF Core, Npgsql | Each service reads in one sitting; one migrator login and one application login per database, and the application login cannot change the schema. |
+| One PostgreSQL database per service | Ownership, not hardware: a service cannot read another's tables, so boundaries hold under deadline pressure. One server, five databases. |
+| Wolverine with RabbitMQ | The outbox writes the event in the same transaction as the row that caused it, and the inbox keyed by event id makes a redelivery a no-op. Both are tested (`EC_SVC_001`, `EC_SVC_002`). |
+| YARP gateway | One front door for the rate limit, the body cap, security headers, timeouts per route and the authorization policy that becomes JWT validation with one setting. |
+| Country packs as JSON (`markets/<code>/pack.json`) | A new country is a file: languages, templates, deny list, emergency numbers, phone and id rules, timers from the national guideline with its source, thresholds, consent wording. A test fails the build if a country value appears in the core (`EC_MKT_04`), and all three packs pass the same 40 contract tests (ADR 0004). |
+| Claude through Anthropic's API | One summarising call, masked inputs, grounding and advice filters, clinician approval, `inference_geo: "us"`; the residency consequence is in ADR 0003. Rules decide every flag; the model never decides who is flagged and never writes to a patient. |
+| React Native with Expo, SQLCipher, Keystore | Patients share phones and lose signal: the app has a neutral name, a PIN, an encrypted store, an offline outbox with a written conflict rule per table, and a wipe on sign-out or revocation. |
+| SMS and USSD as first-class channels | Every patient step works on a feature phone. The app is the richer channel, never the only one. |
+| Design tokens shared by the app and the OpenMRS module | "Clay and ink": one palette file checked by a WCAG AA contrast test, so the panel in the chart and the app on the phone look like one product. |
 
-## Governance
+## Security and networking
 
-Where each piece of data lives: [data map](docs/governance/data-map.md), [residency register](docs/governance/residency-register.md), [vendor register](docs/governance/vendor-register.md), [retention schedule](docs/compliance/retention-schedule.md). The one model call has a [call card](docs/ai-governance/model-calls/loop-summary.md). Each country's law is in [ADR 0002](docs/adr/0002-residency-and-hosting.md) and `markets/<code>/pack.json`.
+The threat model, the trust boundaries, the network layout and the eight things a real deployment must change are in [SECURITY.md](SECURITY.md). The short version:
+
+- **One front door.** Only the gateway (port 8080) and OpenMRS (8090) listen on every interface, so a phone on the same Wi-Fi can reach them. The five services, PostgreSQL, RabbitMQ and its console are bound to `127.0.0.1` in Compose. In a cluster each chart renders a `NetworkPolicy` that denies everything, then allows HTTP in from the gateway and out to PostgreSQL, RabbitMQ, the OpenTelemetry collector and DNS.
+- **Services talk through events, not to each other.** The one service-to-service HTTP call is patient-api asking messaging to send a sign-in code.
+- **Phone numbers live in two services only**, encrypted with ASP.NET Data Protection and looked up through a peppered HMAC. They are never in an event, a log or a URL. Device tokens are 256-bit random values stored as HMAC-SHA256; sign-in codes are hashed, five attempts, ten minutes; `auth/start` answers 202 whether or not the number exists.
+- **Discreet by default, proven by tests.** No template in any of the six languages names a condition, a medicine, a clinic type or a result (`EC_MSG_001`, run per pack); the push notification says only "You have an update" (`EC_APP_010`); the deny list in each pack holds the words that must never appear (`HIV`, `VVU`, `ART`, `CCC`, `viral`, `CD4`, `TB` and their translations).
+- **Images and charts.** Chiselled Ubuntu base with no shell, non-root, read-only root filesystem, dropped capabilities, resource limits, a pod disruption budget, a workload identity per service account, secrets from a secret store through the CSI driver. Trivy fails CI on any CRITICAL or HIGH finding with a fix.
+- **Secrets.** gitleaks runs in pre-commit and in CI, a forbidden-files check refuses a tracked `.env` or key, and the example env file holds empty values. The history has been scanned: five commits, 1.46 MB, no leaks.
+
+## Testing
+
+| Command | What it proves |
+| --- | --- |
+| `make test` | Unit tests, and integration tests against real PostgreSQL and RabbitMQ started by Testcontainers: health, OpenAPI, the canary scrubber and the duplicate-event inbox in every service, plus each service's own rules. |
+| `make test-edge` | Every edge case by id. A test named `EC_LOOP_005_...` carries the trait `Category=EdgeCase`; CI writes the table to the job summary and fails if any id is red. |
+| `make test MARKET=za` | The same 40 pack contract tests against another country: languages present for every template, no deny-list word in any rendered message, one SMS segment per reminder (GSM-7 or UCS-2 counted correctly, Yoruba tone marks included), valid emergency numbers, phone rules that produce E.164, timers with a source. |
+| `make test-mcp` | The OpenMRS MCP server: tool schemas, the patient scope from the gateway header, refusals, no personal data in any response. |
+| `make eval` | The summary guard over the 14-line golden set: every advising, ungrounded, double-cited or injected line dropped, every grounded line kept. |
+| `make test-mobile` | The patient app's ten Jest tests: red-flag bands, the offline outbox, PIN lock and wipe after ten wrong tries, server-wins merge, no forbidden word in any string. |
+| `make test-o3` | The OpenMRS 3 module's logic: worklist order, deadline wording, loop descriptions by rule and value, no close as Seen or Transferred without evidence (`EC_LOOP_03`), URL encoding. |
+| `make test-all` | All of the above, as CI runs it. `make chaos`, `make load` and `make test-contract` print that they are not built and exit cleanly rather than claim tests that do not exist. |
+
+Rules that keep the tests trustworthy: fakes for every outside system (recorded OpenMRS responses, a fake CHT, a fake gateway, a scripted model), frozen clocks, fixed seeds, named personas shared by tests and demos, property-based tests for the rules (FsCheck), and test names that state the behaviour ("an impossible reading is a data error, never an emergency").
+
+The personas: **Wanjiku** (Nyeri, 182/112 measured at home by her promoter, basic phone shared with her grandson), **Otieno** (viral load 12,000 and a missed return visit), **Baraka** (no phone and no consent, so nothing may be sent), **Thandiwe** (Soweto, 134/86, isiZulu), **Funmilayo** (Ibadan, glucose 14.2 mmol/L, Yoruba) and the canary **Zzyzx-Test** (199/119) whose values exist only so a test can prove they never reach a log, a trace, a queue message or a URL.
+
+![Terminal: the thirteen loop rule tests pass, then the market pack contract tests pass with 40 of 40 for MARKET=ke, 40 of 40 for za and 40 of 40 for ng, run on 16 December 2026](.github/readme/04-loops-engine/loop-rules-and-market-packs.jpg)
+
+![Terminal: the patient app's Jest run with 5 suites and 10 tests passed, then tsc --noEmit with no type errors](.github/readme/09-mobile-app/jest-and-tsc.jpg)
+
+![Terminal: the OpenMRS 3 module's five logic tests pass under node --test, then the design-token contrast test passes all seven WCAG AA checks](.github/readme/07-o3-open-loops-panel/o3-and-token-tests.jpg)
+
+## Measured on 16 December 2026
+
+| Measure | Value |
+| --- | --- |
+| Services, databases, queues | 5 services, 5 databases on one PostgreSQL 17 server, 1 RabbitMQ 4 broker with one inbox queue per consuming service |
+| C# source | 6,368 lines across the five services, the gateway and the market library, of which 1,777 are tests (migrations excluded) |
+| TypeScript source | 736 lines in the patient app, 286 in the OpenMRS 3 module |
+| Automated tests | 59 in .NET (facts, theories and properties), 10 Jest in the app, 5 in the module, 7 contrast checks: 81 |
+| Edge cases | 23 ids carried as test names; 36 catalogued, the rest planned with their handling written |
+| Country packs | 3 packs, 8 templates each, 16 strings in Kenya and South Africa, 32 in Nigeria (four languages); 40 contract tests each |
+| Message size | One GSM-7 segment for every Kiswahili, English and isiZulu reminder; one UCS-2 segment for every Yoruba, Hausa and Pidgin reminder, tone marks counted |
+| CI | 4 minutes 14 seconds end to end: guards 12 s, patient app tests 34 s, build and test with Testcontainers, six images built and scanned in parallel |
+| Gateway image | 185 MB, chiselled, non-root, health probe in the binary |
+| Secret scan | 5 commits, 1.46 MB, 441 ms, no leaks |
+| Demo video | 10 scenes, 2 minutes 20 seconds of narration, 17.4 MB at 1920 by 1080 |
+| Default timers (Kenya pack, with the guideline cited in the pack) | Red-flag blood pressure: clinician within 1 hour, escalate after 1 day, close by 7 days. Abnormal blood pressure, glucose and high viral load: nurse within 24 hours, escalate to the community after 3 days (7 for viral load), close by 14 days |
+| Default thresholds (Kenya pack) | Blood pressure abnormal at 140/90, red flag at 180/110, impossible above 300 or below 50 systolic; glucose abnormal at 11.1 mmol/L, red flag above 20 or below 3.9; viral load 1,000 copies/mL |
+
+## Apps
+
+| App | Who | What |
+| --- | --- | --- |
+| "Daily Notes" (React Native with Expo) | Patients with an Android phone | Today, Readings with the red-flag path and the country's emergency numbers, Visits with reschedule, Loops, Privacy. Offline first on SQLCipher; a reading or a reschedule is never shown as confirmed by the clinic while offline. PIN lock, lock on background, wipe after ten wrong PINs or when the clinic revokes the device |
+| SMS and USSD | Patients with any phone | The same reminders and choices from approved templates; `*384#` opens the menu: next visit, choose a day, call me back |
+| Open loops panel and worklist (OpenMRS 3 frontend module) | Clinicians, inside OpenMRS | Every open loop for the patient with its urgency, rule, value, owner and deadlines; a close form that needs a reason and evidence; a facility worklist sorted by urgency |
+| CHT tasks | Community health promoters, in their own app | Follow-up tasks with a due date, capped at eight a day; their referrals arrive at the facility as loops |
+| Web phone simulator | The demo | A fake handset at `/simulator`: the SMS inbox and a USSD session, so the whole journey runs with no SIM card |
+
+## Repository layout
+
+```
+services/
+  shared/CareLoop.Platform/     health, telemetry with the patient-data scrubber, EF Core, messaging, outbox, inbox
+  openmrs-integration/          FHIR R4 client, poller, recorded responses, the read-only MCP server
+  loops/                        loop state machine, rules, timers, worklist, summary guard, ai_events
+  community/                    the fake CHT: referrals in, follow-up tasks out
+  messaging/                    consents, encrypted phones, templates, USSD, receipts, the simulator
+  patient-api/                  device sign-in, sync, content-free push, revoke and wipe
+gateway/                        YARP, src/ and tests/, Dockerfile
+markets/
+  CareLoop.Markets/             the pack loader, rendering, segment counting, E.164 rules
+  CareLoop.Markets.Tests/       the 40 contract tests every pack must pass
+  ke/ za/ ng/                   one pack.json each
+apps/
+  mobile/                       the patient app
+  o3-open-loops/                the OpenMRS 3 frontend module
+  design-tokens/                clay and ink: colours, type, spacing, and the contrast test
+openmrs/seed.py                 deterministic personas and the canary into OpenMRS, consents, a CHP referral
+templates/careloop-service/     dotnet new template: service, tests, Dockerfile, chart with NetworkPolicy
+deploy/charts/<service>/        Helm charts
+infra/                          Postgres init (one database and two logins per service), the OTel collector
+scripts/                        guards, the edge-case report, the end-to-end journey, screenshots, the terminal renderer
+.github/workflows/ci.yml        guards, build and test, patient app tests, images
+.github/readme/<section>/       the screenshots below
+SECURITY.md                     threat model, trust boundaries, what a deployment must change
+Makefile                        the same command names as the other CareLoop repositories
+```
+
+## Running it
+
+Requirements: Docker, .NET 10 SDK, Node 24, `make`. No account of any kind.
+
+```bash
+cp .env.example .env     # add ANTHROPIC_API_KEY only for the live summary; everything else works without it
+make up                  # OpenMRS 3 (four containers), PostgreSQL, RabbitMQ, the collector, the gateway and five services
+make seed                # the six personas into OpenMRS, their consents, a promoter assignment and Wanjiku's CHP referral
+make test-e2e            # poll OpenMRS, check the worklist, tick the clock, read the SMS, walk the USSD menu, scan the logs for the canary
+open http://localhost:8080/worklist      # the facility worklist
+open http://localhost:8080/simulator     # the fake phone
+open http://localhost:8090/openmrs/spa   # OpenMRS 3 (demo login admin / Admin123)
+make down                # stop and remove volumes
+```
+
+Switch country with `make up MARKET=za` or `MARKET=ng`. Each service also serves `/openapi/v1.json` and `/health/ready` on its loopback port.
 
 ## How this was built
 
-One working day, 16 December 2026, with Claude Code, following [AGENTS.md](AGENTS.md). Each step has a section document and a learning note.
+One working day, 16 December 2026, with Claude Code, following [AGENTS.md](AGENTS.md). The build order is the section order; each step below says what was built, the decisions that mattered, and what the screenshots prove. Steps are collapsed; open the ones you want to read.
 
-| Step | Section | Learn |
-| --- | --- | --- |
-| 00 | [Accounts and research](docs/sections/00-accounts-and-research.md) | |
-| 01 | [Repository, CI and harness](docs/sections/01-repo-ci-and-harness.md) | [note](docs/learn/01-repo-ci-and-harness.md) |
-| 02 | [OpenMRS 3 locally](docs/sections/02-openmrs-local.md) | |
-| 03 | [openmrs-integration](docs/sections/03-openmrs-integration.md) | [note](docs/learn/03-openmrs-integration.md) |
-| 04 | [Loops engine](docs/sections/04-loops-engine.md) | [note](docs/learn/04-loops-engine.md) |
-| 05 | [Community referrals](docs/sections/05-community-referrals.md) | |
-| 06 | [Messaging, SMS and USSD](docs/sections/06-messaging-sms-ussd.md) | [note](docs/learn/06-messaging-sms-ussd.md) |
-| 07 | [Open loops panel](docs/sections/07-o3-open-loops-panel.md) | |
-| 08 | [Mobile design prototype](docs/sections/08-mobile-design-prototype.md) | |
-| 09 | [patient-api and the app](docs/sections/09-mobile-app.md) | |
-| 10 | [AI loop summary](docs/sections/10-ai-loop-summary.md) | [note](docs/learn/10-ai-loop-summary.md) |
-| 11 | [Market pack framework](docs/sections/11-market-pack-framework.md) | [note](docs/learn/11-market-pack-framework.md) |
-| 12 | [South Africa pack](docs/sections/12-south-africa-pack.md) | |
-| 13 | [Nigeria pack](docs/sections/13-nigeria-pack.md) | |
-| 14 | [Three-country demo](docs/sections/14-three-country-demo.md) | |
+<details>
+<summary><strong>00. Accounts and research</strong>: no new accounts, thirteen research items, the residency register first</summary>
 
-Screenshots of the running stack are added under `.github/readme/<section>/` as each demo step is recorded; the daily summary is in [docs/daily/2026-12-16.md](docs/daily/2026-12-16.md).
+No paid account was opened and none is needed to run anything here. Before the first line of code, thirteen research items were written down with where the answer lives: whether Kenya's Digital Health Act regulations require health data to stay in-country or only "strategic interest" data under the 2021 regulations (R-01), whether the OpenMRS SMART-on-FHIR module is maintained for OpenMRS 3 (R-02, answered: no, use the session), whether any Azure region is live in Kenya (R-03, answered: no, the Microsoft and G42 data centre announced in 2024 stalled), the exact CHT referral shape (R-04), the Kenyan definition of a missed visit and treatment interruption (R-05), the figures a pitch may cite (R-06), emergency numbers per country (R-08), and the languages for the Nigeria and South Africa packs (R-10). Each open item is an assumption in a section document until the primary source confirms it; none is presented as fact in the product.
 
-## What is built and what is not
+Decisions recorded: OpenMRS over OpenEMR (ADR 0001); design as if each country's health data must stay in that country, so local Compose for development and the demo, in-country for production, and a cloud demo only in Azure South Africa North with synthetic data if approved (ADR 0002); Claude through Anthropic's API with US processing is lawful for the demo only because the data is synthetic (ADR 0003); one codebase and a pack per country (ADR 0004); session sign-in to OpenMRS (ADR 0005).
 
-Built and tested: the five services with migrations, the Expo patient app with its Jest tests, the gateway, the three country packs with 40 contract tests each, the loop rules and summary guard with their tests, the Docker Compose stack with OpenMRS 3, the seed script, the Helm charts, CI.
+</details>
 
-Not built yet: the OpenMRS 3 frontend module (`apps/o3-open-loops`), the clickable design prototype, Maestro journeys, the k6 load script, the recorded demo video. Each is listed in its section document with what it needs.
+<details>
+<summary><strong>01. Repository, CI and test harness</strong>: the careloop template, guards, the edge-case table, five commits scanned clean</summary>
+
+The repository starts from a copy of the careloop service template: the shared platform library (health, OpenTelemetry with a patient-data scrubber in front of every log sink, EF Core with snake_case and two database logins, Wolverine with the outbox and inbox, problem-details errors), the `dotnet new careloop-service` template that generates a service with its tests, Dockerfile and chart, and the `Makefile` with the same command names as every CareLoop repository. The few commands that were not built here (`make chaos`, `make load`, `make test-contract`) print that and exit cleanly.
+
+CI runs four jobs: guards (gitleaks over the whole history and a forbidden-files check), build and test (restore, build, the template check, every test project, the three packs, the token contrast test, the module tests, then the edge-case table into the job summary), the patient app tests (`npm ci`, `tsc`, Jest), and six container images built and scanned by Trivy in a matrix. The first four runs failed in zero seconds: the workflow had lost its `jobs:` key when the Epic jobs were cut out of the copied file. The fifth run found two real bugs on the runner that the laptop had not: patient-api did not register the market pack, so ASP.NET treated `MarketPack` as a second request body and every endpoint answered 500; and a loops test asserted on `+254`, which the pack purity test rightly rejected as a country value in the core. Both fixed, the sixth run is the green one below.
+
+![GitHub Actions run on main, all green: guards, build and test, patient app tests, and six container images built and scanned, 4 minutes 14 seconds in total, on 16 December 2026](.github/readme/01-repo-ci-and-harness/ci-green.jpg)
+
+![Terminal: git log with the six commits of the day, then gitleaks over the history reporting 5 commits scanned, 1.46 MB in 441 ms, no leaks found](.github/readme/01-repo-ci-and-harness/git-log-and-gitleaks.jpg)
+
+Principles applied: a pipeline is the executable definition of done; a failing test must explain itself; what must never be committed is enforced by a check, not by discipline; and a bug the runner finds that the laptop did not is the reason CI exists.
+
+</details>
+
+<details>
+<summary><strong>02. OpenMRS 3 locally</strong>: the reference application in Compose, six personas, deterministic seed, the canary</summary>
+
+The OpenMRS 3 reference application runs as four containers (gateway, frontend, backend, MariaDB) on port 8090 next to the services. The backend takes several minutes to start on a laptop; Compose waits for its health check before the poller starts.
+
+`openmrs/seed.py` is a standard-library Python script, run with `python -I` inside the `seed` profile, that waits for the OpenMRS session endpoint, resolves the "Outpatient Clinic" location, the "Vitals" encounter type, the "OpenMRS ID" identifier type and the CIEL concepts by uuid (systolic 5085, diastolic 5086, glucose 887, viral load 856, return visit date 5096), then creates the six personas with the family name `Synthetic-<Name>` and their observations: Wanjiku's 182/112, Otieno's viral load of 12,000 and a return visit date in the past, Thandiwe's 134/86, Funmilayo's glucose 256 mg/dL, and the canary's 199/119. It then records each persona's SMS consent in messaging, assigns Wanjiku's promoter in community, posts her CHT referral, and asks the poller to run. Running it twice changes nothing.
+
+**FHIR R4 and OpenMRS in plain language.** FHIR is HL7's standard for exchanging health data over HTTP as JSON. Everything is a resource with a fixed shape: `Patient`, `Observation` (a measurement such as a blood pressure or a viral load), `Condition`, `MedicationRequest`, `Encounter` (a visit), `ServiceRequest` (an order or a referral). Codes come from standard terminologies, so a systolic blood pressure is LOINC `8480-6` whichever system wrote it. OpenMRS 3 exposes FHIR R4 through its FHIR2 module and keeps its own concept dictionary (CIEL) underneath, which is why the seed resolves concepts by CIEL uuid and the poller reads by LOINC code where OpenMRS maps one, and by CIEL uuid where it does not.
+
+</details>
+
+<details>
+<summary><strong>03. openmrs-integration</strong>: FHIR R4 reads, polling with a cursor, recorded responses, the read-only MCP server</summary>
+
+The service signs in to OpenMRS with a dedicated session (ADR 0005), polls each resource type with a `_lastUpdated` cursor stored in its own database, and publishes one small event per new record: the patient's FHIR id, the code, the value, the unit, the effective time, and nothing else. A reading is read back after it is published so a transient OpenMRS error cannot produce a phantom event. Unit tests run against recorded OpenMRS responses so they never need the internet; the integration test runs against the real reference application when it is up.
+
+The MCP server (`/mcp`, through the gateway) exposes read-only tools over the same client: a patient's recent observations, conditions, medication requests and encounters. The patient scope comes from a header the gateway sets from the verified session, never from the tool arguments, so a model cannot ask for someone else's record. `make test-mcp` checks the schemas, the scope, the refusals and that no response carries a name or a phone.
+
+</details>
+
+<details>
+<summary><strong>04. Loops engine</strong>: the state machine, clinician rules from the pack, timers and escalation, the worklist</summary>
+
+A loop is Pending (a referral for a patient the facility has not registered yet, `EC-LOOP-08`), Open, Contacted, Scheduled, Escalated or Closed. Eight loop types: abnormal and red-flag blood pressure, abnormal glucose, high viral load, missed visit, missed refill, community referral, and data error. Severity 1 is an emergency and 4 is routine; the worklist sorts by severity, then by the earliest deadline.
+
+Rules are data, not code. Thresholds and timers come from the country pack with the guideline cited next to each value, and a clinician can change a threshold over `PUT /v1/rules/{key}` with the change recorded. An impossible reading (a systolic above 300 or below 50) opens a data-error loop for a nurse, never an emergency (`EC_LOOP_005`). A loop that reaches its first-contact deadline without contact escalates to the next owner on a timer the loop clock drives, so a duplicate event or a restarted service cannot double-escalate (`EC_LOOP_007`). One open loop per patient and type; a later breach attaches to it instead of opening another. Closing needs a reason, and Seen or Transferred need an evidence reference, an encounter or a note (`EC_LOOP_003`). A property-based test (FsCheck) throws thousands of readings at the rules and checks that the band is monotonic in the value.
+
+The screenshot under Testing shows the thirteen rule tests and the three packs green.
+
+</details>
+
+<details>
+<summary><strong>05. Community referrals</strong>: the fake CHT, referrals in, follow-up tasks out, loop closure with evidence</summary>
+
+A promoter's referral arrives as a CHT `data_record` (`_id`, `form`, `reported_date`, `contact`, `patient_id`, and `fields` with the OpenMRS patient uuid, the reason and the reading) on `POST /v1/cht/reports`. The same `_id` twice is accepted once. It becomes a loop in the loops service with the promoter as a participant and the facility nurse as the owner. When a loop needs the community, loops publishes `CommunityTaskRequested` and community creates a task for the patient's assigned promoter with a due date; a promoter already holding eight tasks for the day gets the ninth on the next day (`EC_LOOP_006`), because an overloaded worklist is an ignored worklist. Completing a task as Seen or Transferred needs evidence and publishes `CommunityTaskCompleted`, which moves the loop on; a closed loop cancels its open tasks.
+
+</details>
+
+<details>
+<summary><strong>06. Messaging, SMS and USSD</strong>: discreet templates in six languages, consent, the USSD menu, the simulator</summary>
+
+Every message to a patient comes from a template in the country pack, in the patient's language, and the rendered text is checked against the pack's deny list before it leaves. The Kenya template `clinic-wants-to-see-you` reads "Kliniki yako ingependa kukuona. Jibu 1 kuchagua siku, au piga *384#" and says nothing else; no template in any language names a condition, a medicine, a clinic type or a result (`EC_MSG_001`, run for every pack). Consent is recorded per channel with the disclosure shown and the number confirmed; Baraka has no phone and no consent, so nothing may be sent to him and the loop goes to his promoter instead. A `STOP` reply withdraws consent and is confirmed once (`EC_MSG_004`).
+
+USSD is a session: `*384#` opens the menu (1 next visit, 2 choose a day, 3 call me back); choosing a day offers three, asks for confirmation, and only the confirmation writes anything (`EC_MSG_07`), which is the same rule the app follows: nothing is saved until the last step, and a reschedule is never shown as confirmed by the clinic until the clinic has it. Segment counting is exact: GSM-7 for Kiswahili, English and isiZulu; UCS-2 for Yoruba, Hausa and Pidgin because of the tone marks, and every reminder in the packs fits one segment.
+
+The web phone simulator at `/simulator` is the demo's handset: an inbox for the fake gateway and a USSD screen. Phone numbers are encrypted at rest and looked up through a peppered HMAC; the simulator is the only place a plain number is ever typed, and it runs only when `Simulator:Enabled` is true.
+
+</details>
+
+<details>
+<summary><strong>07. Open loops in OpenMRS 3</strong>: a frontend module with the chart panel and the worklist</summary>
+
+`apps/o3-open-loops` is an OpenMRS 3 frontend module in the shape the O3 app shell loads: `routes.json` mounts the `open-loops-panel` extension in the patient chart's summary dashboard, a `worklist` page at `/openmrs/spa/open-loops` and a link on the home dashboard; `index.ts` registers the config schema (`careloopBaseUrl`) and the lazy lifecycles. The panel lists every open loop for the patient with its urgency, the rule and value that opened it, the owner, the first-contact deadline and the close-by date, and a close form that needs a reason and, for Seen or Transferred, an evidence reference, checked in the form before any request and again by the service. The worklist shows patient references only; the chart shows the name. Both views use the shared design tokens, so the panel and the patient app look like one product.
+
+The logic (sorting, deadline wording, descriptions, the close rule, the URLs) is in two files with no React, tested with `node --test` in CI. Status: written and type-checked; not yet built with the OpenMRS tooling or loaded into the local O3 shell, because that install was not possible on the build laptop on the day. It is the first ticket of the next session.
+
+</details>
+
+<details>
+<summary><strong>08. Mobile design</strong>: clay and ink tokens, a 360 by 640 screen at 200% text, every icon has a label</summary>
+
+The design brief for the patient app is written for a shared, low-end Android phone: a neutral app name ("Daily Notes") and icon, nothing on the lock screen or in a notification that names anything, every control reachable with one thumb, text that scales to 200% without breaking a screen, word labels on every tab rather than icons. The palette is paper `#F7F1E8`, ink `#1E2340`, clay `#A4472A` for the one accent, ochre for attention and a single urgent red, chosen after studying shipped health products for warmth rather than clinical white. A test checks every foreground and background pair against WCAG AA; all seven pass. The clickable prototype and the 200% check on a device were not done on the day and are listed under Future work.
+
+</details>
+
+<details>
+<summary><strong>09. patient-api and the app</strong>: sign-in by SMS code, device binding, offline sync, PIN lock and wipe</summary>
+
+**patient-api.** `POST /v1/auth/start` asks messaging to send a six-digit code and always answers 202, so the endpoint cannot be used to discover which numbers are known. `POST /v1/auth/verify` allows five attempts in ten minutes, binds the device, and returns a 256-bit token that is stored only as an HMAC-SHA256. A second device on the same patient waits as PendingConfirmation until the first confirms it (`EC_APP_005`). `POST /v1/sync` takes the device's queued events (a reading, a reschedule, a dose) each with a client id so a retry is applied once, and returns the patient's items (loops, visits, medicines) changed since the last sync, the server time, the country's emergency numbers and thresholds. `GET /v1/me/push` returns a count and the one allowed title, "You have an update" (`EC_APP_010`). Revoking a patient's devices makes the next call answer 401 with `wipe: true`, and the app wipes.
+
+**The app.** Expo with expo-router; SQLCipher through expo-sqlite with the key in SecureStore (the Android Keystore); an outbox table that `flush` drains in order; a PIN set on first sign-in, required after the app goes to the background, wiped after ten wrong tries (`EC_APP_003`); Today, Readings with the red-flag bands and `tel:` links to the country's emergency numbers, Visits, Loops and Privacy screens; strings in English and Kiswahili with a test that no string contains a forbidden word. Server wins on merge for every synced table, written down next to the code. The ten Jest tests and `tsc` are in the screenshot under Testing. Maestro journeys on a device were not run on the day.
+
+</details>
+
+<details>
+<summary><strong>10. The AI loop summary</strong>: one call with a call card, masked input, a guard that drops any line it cannot ground</summary>
+
+The one model call drafts a handover note for the clinician from a patient's open loops. Its input is a list of loop tokens with codes, dates and values only: `[L1] type=high-viral-load reason=vl-high value=12000 opened=2026-12-13 close-by=2026-12-27 owner=Nurse status=Open`. No name, no phone, no free text from the record, so there is nothing to inject through. The output passes a guard before a person sees it: every line must cite exactly one loop token that exists in the input, or it is dropped; a line with two citations is dropped; a line that advises, names a dose, or instructs ("start", "take", "mg", "ignore the previous") is dropped. What survives is shown to the clinician with each line linked to its loop, and the clinician approves or discards it; nothing is used before approval. If there is no key, or the model fails, the clinician gets the plain list the guard would have produced anyway. Every call writes an `ai_events` row with the model, the token counts and the number of dropped lines, and never the text. The 14-line golden set in `services/loops/tests` is `make eval`: every line is classified exactly as written. The call card is in the repository's governance documents with the model, the provider and region, the inputs, the guards before and after, the retention and the fallback.
+
+</details>
+
+<details>
+<summary><strong>11. Market pack framework</strong>: one interface, Kenya moved into a pack with no core change</summary>
+
+A pack is `markets/<code>/pack.json`: code, country, time zone, languages and the default, emergency numbers, phone rules (country code, trunk prefix, national length, mobile prefixes), id types, the record flavour (KenyaEMR, NMRS), the region, the law, the age of consent, the USSD code, the community worker's title, timers and thresholds with their sources, consent wording, templates per language, the USSD menu, the deny list, and whether a speaker of each language has reviewed the templates. `CareLoop.Markets` loads the pack named by `MARKET` (default `ke`) from `MARKETS_DIR`, which in the images is `/app/markets` where all three packs travel. The 40 contract tests run per pack in CI; `EC_MKT_04` scans the services and the gateway for any country word, prefix or emergency number and fails the build if one is there. Kenya was moved into its pack without touching the core, which is the test that the framework works.
+
+</details>
+
+<details>
+<summary><strong>12. South Africa pack</strong>: isiZulu and English, POPIA wording, 10177 and 112, +27 numbers</summary>
+
+`markets/za`: isiZulu and English templates, consent wording that names POPIA's special personal information rule, emergency numbers 10177 and 112, South African phone rules (+27, nine national digits), South African id types, UTC+2, and the note that TIER.Net is the national HIV register while the demo reads OpenMRS. Thandiwe's journey runs in isiZulu with `make up MARKET=za`; the pack passes the same 40 tests.
+
+</details>
+
+<details>
+<summary><strong>13. Nigeria pack</strong>: English, Hausa, Yoruba and Pidgin, NDPA wording, 112, +234 numbers</summary>
+
+`markets/ng`: four languages, so 32 template strings; consent wording for the Nigeria Data Protection Act 2023; emergency number 112; Nigerian phone rules (+234, ten national digits); NMRS as the record flavour; UTC+1. Yoruba and Hausa carry tone and diacritic marks, so every reminder is counted in UCS-2 and still fits one segment; the font check for those marks on low-end phones is a listed research item. Funmilayo's journey runs in Yoruba with `make up MARKET=ng`.
+
+</details>
+
+<details>
+<summary><strong>14. The three-country demo</strong>: the Remotion video, the release, the end-to-end script</summary>
+
+The demo video is built from code rather than screen-recorded: `video/demo-2026-12-16/script.md` holds ten scenes, each scene's narration is voiced and word-timed, and a Remotion composition renders the result, so the next demo is a script change and a render. It is attached to release [`demo-2026-12-16`](https://github.com/FionaMich/careloop-africa/releases/tag/demo-2026-12-16) and linked at the end of this file. Said plainly: on 16 December the Compose stack was still building its images when the video was rendered, so the three terminal scenes that show the worklist, the USSD session and `docker compose ps` are the expected output written from the code and the tests, not a capture of the running stack; the test, pack and guard scenes are the real output of that day. The end-to-end script `scripts/e2e.sh` exists to replace them with captures: it polls OpenMRS, checks the worklist, ticks the loop clock, reads the simulator inbox and checks the message is discreet, walks the USSD reschedule, and scans every container's logs for the canary values.
+
+![Frame from the demo video: the architecture diagram scene over the narration that everything shown is synthetic data built in one day on OpenMRS 3](.github/readme/14-three-country-demo/frame-022.jpg)
+
+![Frame from the demo video: the messaging scene listing the Kiswahili template, the deny-list check, consent recorded and one GSM-7 segment sent to the fake gateway](.github/readme/14-three-country-demo/frame-055.jpg)
+
+![Frame from the demo video: the summary guard scene with the masked input and each output line marked kept or dropped with the reason](.github/readme/14-three-country-demo/frame-070.jpg)
+
+![Frame from the demo video: the three country packs with their languages, emergency numbers, prefixes and the Yoruba segment count](.github/readme/14-three-country-demo/frame-090.jpg)
+
+![Frame from the demo video: the test scene with the pack, loop rule, messaging and Jest totals and five edge cases named with their ids](.github/readme/14-three-country-demo/frame-130.jpg)
+
+</details>
+
+## Future work
+
+CareLoop Africa closed its first day on 16 December 2026 with these items designed but not built, or built but not yet proven on the running stack:
+
+- **The stack running end to end on the laptop.** The six images were still building when the day ended (a slow disk, five parallel .NET publishes); `make up`, `make seed` and `scripts/e2e.sh` have not yet run against a live OpenMRS, so the worklist, simulator and OpenMRS screenshots are not here yet and the three illustrated video scenes are not yet captures.
+- **The OpenMRS 3 module built with the O3 tooling** and loaded into the local app shell; today it is type-checked and its logic is tested.
+- **The clickable design prototype and the 200% text check** on a 360 by 640 device, and Maestro journeys for the app.
+- **Helper access and minors** (`EC-APP-06`), and a per-phone rate limit on sign-in.
+- **Facility authentication** (`Gateway:Auth` with Entra ID or Keycloak and the care-team policy), provider signatures on the webhooks, TLS, a dedicated OpenMRS user: the eight items in [SECURITY.md](SECURITY.md).
+- **k6 load tests, Toxiproxy chaos tests, Pact contracts**, and the kind cluster with Tilt.
+- **A real CHT instance, a real SMS and USSD gateway sandbox, and a cloud demo** in Azure South Africa North: each is a new vendor or region and needs a yes first.
+- **Confirming the open research items** against primary sources: residency under Kenya's Digital Health Act regulations, POPIA and the NDPA; the exact CHT referral fields; the Kenyan missed-visit definition; emergency numbers from each government's own page; the Nigeria and South Africa language choices.
+
+## Branches and releases
+
+Work lands on `main` in small commits, each one a pushed step with CI on it. Each phase ends with a `demo-YYYY-MM-DD` release carrying the demo video. No commit carries AI attribution; the repository's commit policy refuses it.
+
+### Demo video: CareLoop Africa (16 December 2026)
+
+[![Two-and-a-half-minute CareLoop Africa demo: a community referral becoming a loop with an owner and a deadline, a discreet Kiswahili SMS, the USSD reschedule, the guarded AI handover note, the three country packs, the Compose stack and the tests](.github/readme/14-three-country-demo/frame-003.jpg)](https://github.com/FionaMich/careloop-africa/releases/download/demo-2026-12-16/careloop-africa-demo-2026-12-16.mp4)
+
+Release [`demo-2026-12-16`](https://github.com/FionaMich/careloop-africa/releases/tag/demo-2026-12-16). Ten scenes, 1920 by 1080, narrated. Synthetic data only, no keys, no real names. The test, pack and guard scenes are the real output of 16 December; the worklist, USSD and Compose scenes are expected output written from the code, as step 14 says, until the end-to-end run replaces them.
 
 ## Licence
 
-MIT. Brand logos in the architecture diagram remain the trademarks of their owners. OpenMRS is a registered trademark of OpenMRS Inc.
+MIT. See [LICENSE](LICENSE). Brand logos in the architecture diagram remain the trademarks of their owners. OpenMRS is a registered trademark of OpenMRS Inc.
