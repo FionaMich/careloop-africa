@@ -6,7 +6,7 @@ COMPOSE := docker compose
 MARKET ?= ke
 SLN := CareLoopAfrica.slnx
 
-.PHONY: help up down build new-service seed test test-edge test-e2e test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile test-o3 video
+.PHONY: help up up-from-registry down build new-service seed test test-edge test-e2e test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile test-o3 video
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -14,6 +14,12 @@ help: ## List commands
 up: ## Whole stack in Docker Compose: OpenMRS 3, five services, gateway, fake SMS gateway and fake CHT. MARKET=ke|za|ng
 	MARKET=$(MARKET) $(COMPOSE) up --build -d
 	@echo "gateway http://localhost:8080  worklist http://localhost:8080/worklist  phone simulator http://localhost:8080/simulator  OpenMRS http://localhost:8090/openmrs/spa (admin / Admin123, demo login)  rabbitmq http://localhost:15672"
+
+REGISTRY ?= ghcr.io/fionamich/careloop-africa
+up-from-registry: ## Pull the images CI built and scanned from main, tag them local, start the stack without building. MARKET=ke|za|ng
+	for s in gateway openmrs-integration loops community messaging patient-api; do docker pull -q $(REGISTRY)/$$s:main && docker tag $(REGISTRY)/$$s:main careloop-africa/$$s:local; done
+	MARKET=$(MARKET) $(COMPOSE) up -d --no-build
+	@echo "gateway http://localhost:8080  worklist http://localhost:8080/worklist  phone simulator http://localhost:8080/simulator  OpenMRS http://localhost:8090/openmrs/spa (admin / Admin123, demo login)"
 
 down: ## Stop the stack and drop its volumes
 	$(COMPOSE) down -v
