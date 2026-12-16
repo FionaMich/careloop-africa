@@ -1,0 +1,206 @@
+using System.Text;
+using CareLoop.Markets;
+using FsCheck;
+using FsCheck.Fluent;
+using FsCheck.Xunit;
+
+namespace CareLoop.Markets.Tests;
+
+/// <summary>
+/// The same contract for every country. <c>make test MARKET=za</c> sets MARKET and this class runs against that pack;
+/// <see cref="EveryPack"/> also runs the whole set over all three so CI never depends on the variable.
+/// </summary>
+public sealed class MarketPackContractTests
+{
+    public static TheoryData<string> EveryPack => [.. MarketPack.Codes()];
+
+    private static MarketPack Pack(string code) => MarketPack.Load(code);
+
+    [Fact]
+    public void The_MARKET_variable_selects_the_pack_and_defaults_to_Kenya()
+    {
+        var expected = Environment.GetEnvironmentVariable("MARKET") ?? "ke";
+        Assert.Equal(expected, MarketPack.Current().Code);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryPack))]
+    [Trait("Category", "EdgeCase")]
+    public void EC_MSG_01_no_template_or_ussd_screen_names_a_condition_medicine_clinic_type_or_result(string code)
+    {
+        var pack = Pack(code);
+        var offenders = new List<string>();
+        foreach (var (key, byLanguage) in pack.Templates.Concat(pack.Ussd))
+        {
+            foreach (var (language, text) in byLanguage)
+            {
+                if (pack.RevealingWord(text) is { } word)
+                {
+                    offenders.Add($"{code}/{key}/{language} contains '{word}'");
+                }
+            }
+        }
+
+        Assert.Empty(offenders);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryPack))]
+    public void The_deny_list_catches_a_revealing_message_in_each_language(string code)
+    {
+        var pack = Pack(code);
+        Assert.Equal("HIV", pack.RevealingWord("Your HIV result is ready"));
+        Assert.NotNull(pack.RevealingWord("Please collect your result"));
+        Assert.Null(pack.RevealingWord("Your clinic would like to see you"));
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryPack))]
+    public void Every_template_exists_in_every_language_of_the_pack_and_renders(string code)
+    {
+        var pack = Pack(code);
+        var args = new Dictionary<string, string> { ["ussd"] = pack.UssdCode, ["day"] = "Thursday", ["code"] = "123456", ["d1"] = "Mon", ["d2"] = "Tue", ["d3"] = "Wed" };
+        foreach (var (key, byLanguage) in pack.Templates)
+        {
+            Assert.Equal(pack.Languages.Order(), byLanguage.Keys.Order());
+            foreach (var language in pack.Languages)
+            {
+                var text = pack.Render(key, language, args);
+                Assert.DoesNotContain("{", text);
+                Assert.InRange(MarketPack.SmsSegments(text), 1, 2);
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryPack))]
+    public void A_missing_placeholder_refuses_to_render_rather_than_send_a_broken_message(string code)
+    {
+        Assert.Throws<ArgumentException>(() => Pack(code).Render("sign-in-code", Pack(code).DefaultLanguage));
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryPack))]
+    [Trait("Category", "EdgeCase")]
+    public void EC_MSG_07_an_unknown_or_missing_language_falls_back_to_the_pack_default(string code)
+    {
+        var pack = Pack(code);
+        Assert.Equal(pack.DefaultLanguage, pack.LanguageOrDefault(null));
+        Assert.Equal(pack.DefaultLanguage, pack.LanguageOrDefault("xx"));
+        Assert.Equal("en", pack.LanguageOrDefault("EN"));
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryPack))]
+    public void Emergency_numbers_time_zone_consent_and_a_timer_for_every_loop_type_are_present(string code)
+    {
+        var pack = Pack(code);
+        Assert.NotEmpty(pack.EmergencyNumbers);
+        Assert.All(pack.EmergencyNumbers, n => Assert.Matches("^[0-9]{3,5}$", n));
+        Assert.Equal(TimeSpan.Zero, pack.Zone.GetUtcOffset(new DateTime(2026, 7, 1)) - pack.Zone.GetUtcOffset(new DateTime(2026, 1, 1)));
+        Assert.Equal(pack.Languages.Order(), pack.Consent.Keys.Order());
+        foreach (var type in LoopTypes)
+        {
+            Assert.True(pack.Timers.ContainsKey(type), $"{code} has no timer for {type}");
+            Assert.False(string.IsNullOrWhiteSpace(pack.Timers[type].Source), $"{code}/{type} timer has no source");
+        }
+
+        Assert.True(pack.Thresholds.BloodPressure.RedFlagSystolic > pack.Thresholds.BloodPressure.AbnormalSystolic);
+        Assert.True(pack.Thresholds.Glucose.RedFlagHigh > pack.Thresholds.Glucose.Abnormal);
+    }
+
+    public static readonly string[] LoopTypes = ["abnormal-bp", "red-flag-bp", "abnormal-glucose", "high-viral-load", "missed-visit", "missed-refill", "referral", "data-error"];
+
+    [Theory]
+    [InlineData("ke", "0712 345 678", "+254712345678")]
+    [InlineData("ke", "712345678", "+254712345678")]
+    [InlineData("ke", "+254 712 345 678", "+254712345678")]
+    [InlineData("ke", "254712345678", "+254712345678")]
+    [InlineData("ke", "0112345678", "+254112345678")]
+    [InlineData("za", "082 123 4567", "+27821234567")]
+    [InlineData("za", "+27 82 123 4567", "+27821234567")]
+    [InlineData("za", "0612345678", "+27612345678")]
+    [InlineData("ng", "0803 123 4567", "+2348031234567")]
+    [InlineData("ng", "08031234567", "+2348031234567")]
+    [InlineData("ng", "+234 803 123 4567", "+2348031234567")]
+    [InlineData("ng", "09012345678", "+2349012345678")]
+    [Trait("Category", "EdgeCase")]
+    public void EC_MKT_02_a_local_number_is_normalised_to_E164_by_the_country_pack(string code, string raw, string e164) =>
+        Assert.Equal(e164, Pack(code).Phone.ToE164(raw));
+
+    [Theory]
+    [InlineData("ke", "+27821234567")]
+    [InlineData("ke", "0212345678")]
+    [InlineData("ke", "07123")]
+    [InlineData("za", "+254712345678")]
+    [InlineData("ng", "0712345678")]
+    public void A_number_from_another_country_or_a_landline_is_refused_not_guessed(string code, string raw) =>
+        Assert.Null(Pack(code).Phone.ToE164(raw));
+
+    [Property(MaxTest = 200)]
+    public Property Normalisation_never_throws_and_only_ever_returns_E164_of_this_country(NonNull<string> raw)
+    {
+        var pack = Pack("ke");
+        var result = pack.Phone.ToE164(raw.Get);
+        return (result is null || (result.StartsWith("+254") && result.Length == 13 && result.Skip(1).All(char.IsDigit))).ToProperty();
+    }
+
+    [Fact]
+    [Trait("Category", "EdgeCase")]
+    public void EC_MKT_01_a_Yoruba_template_keeps_its_dots_and_tone_marks_and_is_counted_as_UCS2()
+    {
+        var pack = Pack("ng");
+        var text = pack.Render("clinic-wants-to-see-you", "yo", new Dictionary<string, string> { ["ussd"] = pack.UssdCode });
+        Assert.Contains("ẹ", text);
+        Assert.Contains("ọ́", text.Normalize(NormalizationForm.FormD).Normalize(NormalizationForm.FormC));
+        Assert.True(text.IsNormalized(NormalizationForm.FormC));
+        Assert.Equal(1, MarketPack.SmsSegments(text));
+        Assert.Equal(2, MarketPack.SmsSegments(new string('ẹ', 71)));
+        Assert.Equal(1, MarketPack.SmsSegments(new string('a', 160)));
+    }
+
+    [Fact]
+    public void Every_pack_says_whether_a_speaker_has_reviewed_its_templates()
+    {
+        // Honest status: until a speaker signs each language off, nothing may be sent for real (AGENTS.md section 6).
+        foreach (var code in MarketPack.Codes())
+        {
+            Assert.False(Pack(code).TemplatesReviewedBySpeaker, $"{code}: record the reviewer in the pack comment before setting this true");
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "EdgeCase")]
+    public void EC_MKT_04_no_country_value_is_written_into_the_core()
+    {
+        var root = RepositoryRoot();
+        var core = new[] { "services", "gateway" }.Select(d => Path.Combine(root, d)).Where(Directory.Exists);
+        var countryWords = new[] { "Kenya", "Nairobi", "Kiswahili", "+254", "South Africa", "isiZulu", "+27", "Nigeria", "Yoruba", "Hausa", "+234", "\"999\"", "\"112\"", "\"10177\"" };
+        var hits = new List<string>();
+        foreach (var file in core.SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories)))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") || file.Contains("Migrations"))
+            {
+                continue;
+            }
+
+            var text = File.ReadAllText(file);
+            hits.AddRange(countryWords.Where(w => text.Contains(w, StringComparison.Ordinal)).Select(w => $"{Path.GetRelativePath(root, file)} contains {w}"));
+        }
+
+        Assert.Empty(hits);
+    }
+
+    private static string RepositoryRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "CareLoopAfrica.slnx")))
+            {
+                return dir.FullName;
+            }
+        }
+
+        throw new DirectoryNotFoundException("repository root");
+    }
+}

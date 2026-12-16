@@ -1,0 +1,34 @@
+<Solution>
+  <Folder Name="/community/">
+    <Project Path="services/community/src/CareLoop.Community/CareLoop.Community.csproj" />
+    <Project Path="services/community/tests/CareLoop.Community.Tests/CareLoop.Community.Tests.csproj" />
+  </Folder>
+  <Folder Name="/gateway/" />
+  <Folder Name="/gateway/src/">
+    <Project Path="gateway/src/CareLoop.Gateway/CareLoop.Gateway.csproj" />
+  </Folder>
+  <Folder Name="/gateway/tests/">
+    <Project Path="gateway/tests/CareLoop.Gateway.Tests/CareLoop.Gateway.Tests.csproj" />
+  </Folder>
+  <Folder Name="/loops/">
+    <Project Path="services/loops/src/CareLoop.Loops/CareLoop.Loops.csproj" />
+    <Project Path="services/loops/tests/CareLoop.Loops.Tests/CareLoop.Loops.Tests.csproj" />
+  </Folder>
+  <Folder Name="/markets/">
+    <Project Path="markets/CareLoop.Markets.Tests/CareLoop.Markets.Tests.csproj" />
+    <Project Path="markets/CareLoop.Markets/CareLoop.Markets.csproj" />
+  </Folder>
+  <Folder Name="/messaging/">
+    <Project Path="services/messaging/src/CareLoop.Messaging/CareLoop.Messaging.csproj" />
+    <Project Path="services/messaging/tests/CareLoop.Messaging.Tests/CareLoop.Messaging.Tests.csproj" />
+  </Folder>
+  <Folder Name="/openmrs-integration/">
+    <Project Path="services/openmrs-integration/src/CareLoop.OpenmrsIntegration/CareLoop.OpenmrsIntegration.csproj" />
+    <Project Path="services/openmrs-integration/tests/CareLoop.OpenmrsIntegration.Tests/CareLoop.OpenmrsIntegration.Tests.csproj" />
+    <Project Path="services/shared/CareLoop.Platform/CareLoop.Platform.csproj" />
+  </Folder>
+  <Folder Name="/patient-api/">
+    <Project Path="services/patient-api/src/CareLoop.PatientApi/CareLoop.PatientApi.csproj" />
+    <Project Path="services/patient-api/tests/CareLoop.PatientApi.Tests/CareLoop.PatientApi.Tests.csproj" />
+  </Folder>
+</Solution>

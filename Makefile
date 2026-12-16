@@ -1,0 +1,82 @@
+SHELL := /bin/bash
+.SHELLFLAGS := -eo pipefail -c
+.DEFAULT_GOAL := help
+DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
+COMPOSE := docker compose
+MARKET ?= ke
+SLN := CareLoopAfrica.slnx
+
+.PHONY: help up down build new-service seed test test-edge test-e2e test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile video
+
+help: ## List commands
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+
+up: ## Whole stack in Docker Compose: OpenMRS 3, five services, gateway, fake SMS gateway and fake CHT. MARKET=ke|za|ng
+	MARKET=$(MARKET) $(COMPOSE) up --build -d
+	@echo "gateway http://localhost:8080  worklist http://localhost:8080/worklist  phone simulator http://localhost:8080/simulator  OpenMRS http://localhost:8090/openmrs/spa (admin / Admin123, demo login)  rabbitmq http://localhost:15672"
+
+down: ## Stop the stack and drop its volumes
+	$(COMPOSE) down -v
+
+build: ## Build every .NET project
+	$(DOTNET) build $(SLN) -c Release --nologo
+
+new-service: ## Generate a service from the template: make new-service NAME=kebab-name
+	@test -n "$(NAME)" || { echo "usage: make new-service NAME=kebab-name"; exit 1; }
+	./scripts/new-service.sh $(NAME)
+
+seed: ## Deterministic synthetic personas and canary records into OpenMRS, consents and a community worker (stack must be up)
+	MARKET=$(MARKET) $(COMPOSE) run --rm seed
+
+test: ## Unit and integration tests for the current MARKET (Testcontainers starts real Postgres and RabbitMQ)
+	MARKET=$(MARKET) $(DOTNET) test --solution $(SLN) --report-xunit-trx --results-directory artifacts/tests
+
+test-edge: ## Only the edge-case tests, printed as a table of IDs
+	@mkdir -p artifacts
+	MARKET=$(MARKET) $(DOTNET) test --solution $(SLN) --filter-trait "Category=EdgeCase" --output Detailed --ignore-exit-code 8 | tee artifacts/edge-cases.log
+	@./scripts/edge-case-report.sh artifacts/edge-cases.log
+
+test-e2e: ## End-to-end journey against the running stack (make up && make seed first)
+	./scripts/e2e.sh
+
+test-contract: ## Pact contract tests between products
+	@echo "no Pact contracts: no other product calls CareLoop Africa"; exit 0
+
+test-mcp: ## Contract tests for the read-only OpenMRS MCP server: schemas, scopes, refusals, no personal data
+	$(DOTNET) test services/openmrs-integration/tests/CareLoop.OpenmrsIntegration.Tests/CareLoop.OpenmrsIntegration.Tests.csproj --filter-trait "Category=Mcp" --output Detailed
+
+eval: ## Loop summary guard against evals/loop-summary/golden.jsonl, offline with a scripted model
+	$(DOTNET) test services/loops/tests/CareLoop.Loops.Tests/CareLoop.Loops.Tests.csproj --filter-trait "Category=Eval" --output Detailed
+
+chaos: ## Fault injection: duplicate and out-of-order events, a consumer killed mid-batch (runs as tests)
+	MARKET=$(MARKET) $(DOTNET) test --solution $(SLN) --filter-trait "Category=Chaos" --output Detailed
+
+load: ## k6 on the busiest path (readings sync) against the running stack; results in artifacts/load/
+	@mkdir -p artifacts/load
+	k6 run --summary-export artifacts/load/sync.json load/sync.js
+
+interview: ## Print the interview questions with the file that answers each
+	@cat docs/interview.md
+
+cluster-up: ## Local kind cluster with Tilt (phase 3, not built)
+	@echo "phase 3: needs Fiona's approval (AGENTS.md section 5)"; exit 1
+
+screenshots: ## Capture README screenshots from the running stack into .github/readme/
+	./scripts/screenshots.sh
+
+chain chain-bench: ## No ledger in CareLoop Africa (brief: blockchain is out of scope)
+	@echo "no ledger in this product"; exit 0
+
+deploy destroy: ## Cloud demo is phase 3 and needs Fiona's approval
+	@echo "phase 3: needs Fiona's approval (AGENTS.md section 5)"; exit 1
+
+mobile: ## Start the patient app with Expo (EXPO_PUBLIC_API_URL defaults to http://localhost:8080)
+	cd apps/mobile && npm install --no-audit --no-fund && npx expo start
+
+test-mobile: ## Patient app unit tests: red-flag rules, sync queue, lock and wipe (no device needed)
+	cd apps/mobile && npm install --no-audit --no-fund && npm test
+
+video: ## Narrate and render the demo video with ElevenLabs and Remotion (ELEVENLABS_API_KEY in video/.env)
+	$(MAKE) -C video
+
+test-all: build test test-edge test-mcp eval chaos test-contract ## Everything above, as CI runs it

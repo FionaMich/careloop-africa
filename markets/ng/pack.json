@@ -1,0 +1,60 @@
+{
+  "$comment": "Nigeria pack. Languages per R-10: English, Hausa, Yoruba and Nigerian Pidgin (Igbo is a known gap). Yoruba keeps its dots and tone marks; a speaker must review every template before a real send. Nigeria Data Protection Act 2023 section 30 treats health data as sensitive personal data and needs consent or another listed basis; Part VIII restricts cross-border transfer.",
+  "code": "ng",
+  "country": "Nigeria",
+  "timeZone": "Africa/Lagos",
+  "languages": ["en", "ha", "yo", "pcm"],
+  "defaultLanguage": "en",
+  "emergencyNumbers": ["112"],
+  "phone": { "countryCode": "234", "trunkPrefix": "0", "nationalLength": 10, "mobilePrefixes": "7|8|9" },
+  "idTypes": ["nin", "passport", "voter-card"],
+  "record": "NMRS (OpenMRS)",
+  "region": "In-country only; no public cloud region confirmed live in Nigeria (R-03). Demo runs on a laptop.",
+  "law": "Nigeria Data Protection Act 2023 (sections 25, 30 and Part VIII); NDPC General Application and Implementation Directive 2025",
+  "ageOfConsent": 18,
+  "ussdCode": "*347*384#",
+  "communityWorkerTitle": "Community health extension worker (CHEW)",
+  "timers": {
+    "abnormal-bp":      { "firstContactHours": 24, "escalateDays": 3,  "closeDays": 14, "firstOwner": "nurse",     "escalateTo": "community",      "source": "Nigeria Hypertension Protocol for primary care 2020 (assumption pending check)" },
+    "red-flag-bp":      { "firstContactHours": 1,  "escalateDays": 1,  "closeDays": 7,  "firstOwner": "clinician", "escalateTo": "community",      "source": "Same protocol: at or above 180/110 same-day referral" },
+    "abnormal-glucose": { "firstContactHours": 24, "escalateDays": 3,  "closeDays": 14, "firstOwner": "nurse",     "escalateTo": "community",      "source": "Nigeria National Guideline for Diabetes 2023 (assumption)" },
+    "high-viral-load":  { "firstContactHours": 24, "escalateDays": 7,  "closeDays": 14, "firstOwner": "nurse",     "escalateTo": "community",      "source": "Nigeria National HIV Treatment Guidelines 2020: VL above 1,000 copies/ml, enhanced adherence counselling" },
+    "missed-visit":     { "firstContactHours": 72, "escalateDays": 7,  "closeDays": 28, "firstOwner": "community",      "escalateTo": "nurse",     "source": "Nigeria HIV guidelines 2020: interruption in treatment at 28 days (assumption pending check)" },
+    "missed-refill":    { "firstContactHours": 72, "escalateDays": 7,  "closeDays": 28, "firstOwner": "community",      "escalateTo": "nurse",     "source": "As missed-visit" },
+    "referral":         { "firstContactHours": 24, "escalateDays": 2,  "closeDays": 14, "firstOwner": "nurse",     "escalateTo": "community",      "source": "Community health extension worker referral practice (assumption)" },
+    "data-error":       { "firstContactHours": 72, "escalateDays": 7,  "closeDays": 14, "firstOwner": "clinician", "escalateTo": "clinician", "source": "Internal (EC-LOOP-05)" }
+  },
+  "thresholds": {
+    "bloodPressure": { "abnormalSystolic": 140, "abnormalDiastolic": 90, "redFlagSystolic": 180, "redFlagDiastolic": 110, "impossibleSystolicAbove": 300, "impossibleSystolicBelow": 50, "source": "Nigeria Hypertension Protocol 2020; WHO HEARTS" },
+    "glucose": { "abnormal": 11.1, "redFlagHigh": 20.0, "redFlagLow": 3.9, "impossibleAbove": 60.0, "source": "WHO" },
+    "viralLoad": { "copiesPerMl": 1000, "source": "Nigeria National HIV Treatment Guidelines 2020" }
+  },
+  "consent": {
+    "en": "Your clinic may send you reminders by SMS and in the app. A message never names your condition, medicines or results. You can stop at any time by replying STOP. Your information is protected under the Nigeria Data Protection Act 2023.",
+    "ha": "Asibitinku na iya aiko muku da tunatarwa ta SMS da kuma manhaja. Saƙo ba zai taɓa ambaton yanayinku, magungunanku ko sakamakonku ba. Kuna iya dakatawa a kowane lokaci ta hanyar amsa TSAYA. Bayananku na ƙarƙashin kariyar Dokar Kare Bayanai ta 2023.",
+    "yo": "Ilé ìwòsàn rẹ lè fi ìránnilétí ránṣẹ́ sí ọ nípa SMS àti nínú ohun èlò náà. Ìránṣẹ́ kò ní dárúkọ ipò rẹ, òògùn rẹ tàbí àbájáde rẹ. O lè dáwọ́ dúró nígbàkúgbà nípa dídá DÚRÓ padà. Òfin Ìdáàbòbò Dátà 2023 ń dáàbò bo ìwífún rẹ.",
+    "pcm": "Your clinic fit send you reminder by SMS and inside the app. Message no go ever talk your condition, medicine or result. You fit stop anytime, just reply STOP. Nigeria Data Protection Act 2023 dey protect your information."
+  },
+  "templates": {
+    "clinic-wants-to-see-you": { "en": "Your clinic would like to see you. Reply 1 to choose a day, or dial {ussd}.", "ha": "Asibitinku na son ganinku. Ku amsa da 1 don zaɓar rana, ko ku kira {ussd}.", "yo": "Ilé ìwòsàn rẹ fẹ́ rí ọ. Dá 1 padà láti yan ọjọ́, tàbí pe {ussd}.", "pcm": "Your clinic wan see you. Reply 1 to pick day, or dial {ussd}." },
+    "visit-reminder":          { "en": "You have an appointment on {day}. Reply 2 if you cannot make it.", "ha": "Kuna da alƙawari ranar {day}. Ku amsa da 2 idan ba za ku iya zuwa ba.", "yo": "O ní ìpàdé ní {day}. Dá 2 padà tí o kò bá lè wá.", "pcm": "You get appointment on {day}. Reply 2 if you no fit come." },
+    "day-chosen":              { "en": "Thank you. You chose {day}. Your clinic will confirm.", "ha": "Na gode. Kun zaɓi {day}. Asibitinku zai tabbatar.", "yo": "O ṣeun. O yan {day}. Ilé ìwòsàn rẹ yóò jẹ́rìí sí i.", "pcm": "Thank you. You pick {day}. Your clinic go confirm." },
+    "we-will-call-you":        { "en": "Thank you. Someone from your clinic will call you.", "ha": "Na gode. Wani daga asibitinku zai kira ku.", "yo": "O ṣeun. Ẹnìkan láti ilé ìwòsàn rẹ yóò pè ọ́.", "pcm": "Thank you. Person from your clinic go call you." },
+    "sign-in-code":            { "en": "Your code is {code}. It expires in 10 minutes.", "ha": "Lambar ku ita ce {code}. Za ta ƙare cikin minti 10.", "yo": "Kóòdù rẹ ni {code}. Yóò parí ní ìṣẹ́jú 10.", "pcm": "Your code na {code}. E go expire in 10 minutes." },
+    "welcome":                 { "en": "You will get reminders from your clinic by SMS. Reply STOP to stop at any time.", "ha": "Za ku riƙa samun tunatarwa daga asibitinku ta SMS. Ku amsa TSAYA don dakatawa a kowane lokaci.", "yo": "Ìwọ yóò máa gba ìránnilétí láti ilé ìwòsàn rẹ nípa SMS. Dá DÚRÓ padà láti dáwọ́ dúró nígbàkúgbà.", "pcm": "You go dey get reminder from your clinic by SMS. Reply STOP to stop anytime." },
+    "opted-out":               { "en": "You will not get more messages. Your clinic can still reach you by phone.", "ha": "Ba za ku ƙara samun saƙonni ba. Asibitinku na iya kiran ku.", "yo": "Ìwọ kò ní gba ìránṣẹ́ mọ́. Ilé ìwòsàn rẹ ṣì lè pè ọ́.", "pcm": "You no go get message again. Your clinic still fit call you." },
+    "push-update":             { "en": "You have an update.", "ha": "Kuna da sabon bayani.", "yo": "O ní ìmúdójúìwọ̀n kan.", "pcm": "You get update." }
+  },
+  "ussd": {
+    "menu":        { "en": "Your clinic\n1. My next visit\n2. Choose another day\n3. Call me back", "ha": "Asibitinku\n1. Ziyarata ta gaba\n2. Zaɓi wata rana\n3. Ku kira ni", "yo": "Ilé ìwòsàn rẹ\n1. Ìbẹ̀wò mi tó kàn\n2. Yan ọjọ́ mìíràn\n3. Pè mí padà", "pcm": "Your clinic\n1. My next visit\n2. Pick another day\n3. Call me back" },
+    "next-visit":  { "en": "Your next visit: {day}.", "ha": "Ziyarar ku ta gaba: {day}.", "yo": "Ìbẹ̀wò rẹ tó kàn: {day}.", "pcm": "Your next visit: {day}." },
+    "choose-day":  { "en": "Choose a day:\n1. {d1}\n2. {d2}\n3. {d3}", "ha": "Zaɓi rana:\n1. {d1}\n2. {d2}\n3. {d3}", "yo": "Yan ọjọ́ kan:\n1. {d1}\n2. {d2}\n3. {d3}", "pcm": "Pick one day:\n1. {d1}\n2. {d2}\n3. {d3}" },
+    "confirm-day": { "en": "Confirm {day}?\n1. Yes\n2. No", "ha": "Tabbatar da {day}?\n1. Eh\n2. A'a", "yo": "Jẹ́rìí sí {day}?\n1. Bẹ́ẹ̀ni\n2. Rárá", "pcm": "Confirm {day}?\n1. Yes\n2. No" },
+    "day-saved":   { "en": "Thank you. You chose {day}. Your clinic will confirm.", "ha": "Na gode. Kun zaɓi {day}. Asibitinku zai tabbatar.", "yo": "O ṣeun. O yan {day}. Ilé ìwòsàn rẹ yóò jẹ́rìí sí i.", "pcm": "Thank you. You pick {day}. Your clinic go confirm." },
+    "call-back":   { "en": "Thank you. Someone from your clinic will call you.", "ha": "Na gode. Wani daga asibitinku zai kira ku.", "yo": "O ṣeun. Ẹnìkan láti ilé ìwòsàn rẹ yóò pè ọ́.", "pcm": "Thank you. Person from your clinic go call you." },
+    "cancelled":   { "en": "Nothing was changed.", "ha": "Ba a canza komai ba.", "yo": "Kò sí ohun tó yí padà.", "pcm": "Nothing change." },
+    "stop-word":   { "en": "STOP", "ha": "TSAYA", "yo": "DÚRÓ", "pcm": "STOP" }
+  },
+  "denyList": ["HIV", "kanjamau", "AIDS", "ART", "ARV", "viral", "CD4", "TB", "tarin fuka", "ikọ́ ẹ̀gbẹ", "pressure", "hawan jini", "ẹ̀jẹ̀ ríru", "hypertension", "diabetes", "ciwon suga", "àtọ̀gbẹ", "sugar", "insulin", "metformin", "dolutegravir", "amlodipine", "result", "sakamako", "àbájáde", "positive", "ART clinic", "PrEP"],
+  "templatesReviewedBySpeaker": false
+}

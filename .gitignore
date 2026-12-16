@@ -1,0 +1,37 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Build output
+bin/
+obj/
+node_modules/
+.venv/
+__pycache__/
+.expo/
+*.log
+artifacts/
+TestResults/
+
+# Web app build and test output
+apps/web/dist/
+apps/web/test-results/
+apps/web/playwright-report/
+
+
+# Agent and scratch files never belong in the repository
+.claude/
+.pstack/
+*.scratch
+/tmp/
+
+# Video renders and generated audio (kept out; the MP4 is attached to the release)
+video/out/
+video/audio/
+video/remotion/out/
+video/remotion/node_modules/
+video/.env
+node_modules

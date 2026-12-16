@@ -1,0 +1,203 @@
+# Local stack: `make up`, `make seed`, `make down`. Passwords here are local-only defaults for synthetic data.
+# Ports: gateway 8080, services 8091 to 8095 (Expo Metro keeps 8081), OpenMRS 8090, RabbitMQ console 15672.
+name: careloop-africa
+
+x-service-env: &service-env
+  ASPNETCORE_ENVIRONMENT: Development
+  RABBITMQ__URI: amqp://guest:guest@rabbitmq:5672
+  MigrateOnStartup: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  CANARY_VALUES: ""
+  MARKET: ${MARKET:-ke}
+
+x-depends: &depends
+  postgres:
+    condition: service_healthy
+  rabbitmq:
+    condition: service_healthy
+  otel-collector:
+    condition: service_started
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_local
+      SERVICE_DATABASES: openmrs_integration loops community messaging patient_api
+    volumes:
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./infra/postgres/service-roles.sql:/sql/service-roles.sql:ro
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d loops"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 120s
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 180s
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.115.1
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./infra/otel/collector.yaml:/etc/otelcol/config.yaml:ro
+
+  gateway:
+    build: { context: ., dockerfile: gateway/Dockerfile }
+    image: careloop-africa/gateway:local
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    ports:
+      - "8080:8080"
+    depends_on: [loops, messaging, openmrs-integration, community, patient-api]
+
+  openmrs-integration:
+    restart: on-failure
+    build: { context: ., dockerfile: services/openmrs-integration/Dockerfile }
+    image: careloop-africa/openmrs-integration:local
+    environment:
+      <<: *service-env
+      ConnectionStrings__Database: Host=postgres;Database=openmrs_integration;Username=openmrs_integration_app_rw;Password=openmrs_integration_app_local
+      ConnectionStrings__Migrations: Host=postgres;Database=openmrs_integration;Username=openmrs_integration_migrator;Password=openmrs_integration_migrator_local
+      # The OpenMRS demo login is public and local-only (ADR 0005: session sign-in over REST, not SMART).
+      OpenMrs__BaseUrl: http://openmrs-gateway/openmrs
+      OpenMrs__Username: ${OPENMRS_USER:-admin}
+      OpenMrs__Password: ${OPENMRS_PASSWORD:-Admin123}
+      OpenMrs__PollingEnabled: "true"
+    ports: ["8094:8080"]
+    depends_on: *depends
+
+  loops:
+    restart: on-failure
+    build: { context: ., dockerfile: services/loops/Dockerfile }
+    image: careloop-africa/loops:local
+    environment:
+      <<: *service-env
+      ConnectionStrings__Database: Host=postgres;Database=loops;Username=loops_app_rw;Password=loops_app_local
+      ConnectionStrings__Migrations: Host=postgres;Database=loops;Username=loops_migrator;Password=loops_migrator_local
+      # The key comes from .env (git-ignored). Empty means the summary endpoint answers 503 and everything else still works.
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-anthropic}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_INFERENCE_GEO: ${ANTHROPIC_INFERENCE_GEO:-us}
+    ports: ["8091:8080"]
+    depends_on: *depends
+
+  community:
+    restart: on-failure
+    build: { context: ., dockerfile: services/community/Dockerfile }
+    image: careloop-africa/community:local
+    environment:
+      <<: *service-env
+      ConnectionStrings__Database: Host=postgres;Database=community;Username=community_app_rw;Password=community_app_local
+      ConnectionStrings__Migrations: Host=postgres;Database=community;Username=community_migrator;Password=community_migrator_local
+    ports: ["8092:8080"]
+    depends_on: *depends
+
+  messaging:
+    restart: on-failure
+    build: { context: ., dockerfile: services/messaging/Dockerfile }
+    image: careloop-africa/messaging:local
+    environment:
+      <<: *service-env
+      ConnectionStrings__Database: Host=postgres;Database=messaging;Username=messaging_app_rw;Password=messaging_app_local
+      ConnectionStrings__Migrations: Host=postgres;Database=messaging;Username=messaging_migrator;Password=messaging_migrator_local
+      Simulator__Enabled: "true"
+    ports: ["8093:8080"]
+    depends_on: *depends
+
+  patient-api:
+    restart: on-failure
+    build: { context: ., dockerfile: services/patient-api/Dockerfile }
+    image: careloop-africa/patient-api:local
+    environment:
+      <<: *service-env
+      ConnectionStrings__Database: Host=postgres;Database=patient_api;Username=patient_api_app_rw;Password=patient_api_app_local
+      ConnectionStrings__Migrations: Host=postgres;Database=patient_api;Username=patient_api_migrator;Password=patient_api_migrator_local
+      Messaging__BaseUrl: http://messaging:8080
+    ports: ["8095:8080"]
+    depends_on: *depends
+
+  # OpenMRS 3 reference application, as published by the OpenMRS community (R-13). Its database belongs to OpenMRS; we read its APIs only.
+  openmrs-gateway:
+    image: openmrs/openmrs-reference-application-3-gateway:${OPENMRS_TAG:-3.9.x}
+    restart: unless-stopped
+    depends_on: [openmrs-frontend, openmrs-backend]
+    ports:
+      - "8090:80"
+
+  openmrs-frontend:
+    image: openmrs/openmrs-reference-application-3-frontend:${OPENMRS_TAG:-3.9.x}
+    restart: unless-stopped
+    environment:
+      SPA_PATH: /openmrs/spa
+      API_URL: /openmrs
+      SPA_CONFIG_URLS: /openmrs/spa/config-core_demo.json
+      SPA_DEFAULT_LOCALE:
+    depends_on: [openmrs-backend]
+
+  openmrs-backend:
+    image: openmrs/openmrs-reference-application-3-backend:${OPENMRS_TAG:-3.9.x}
+    restart: unless-stopped
+    depends_on: [openmrs-db]
+    environment:
+      OMRS_CONFIG_MODULE_WEB_ADMIN: "true"
+      OMRS_CONFIG_AUTO_UPDATE_DATABASE: "true"
+      OMRS_CONFIG_CREATE_TABLES: "true"
+      OMRS_CONFIG_CONNECTION_SERVER: openmrs-db
+      OMRS_CONFIG_CONNECTION_DATABASE: openmrs
+      OMRS_CONFIG_CONNECTION_USERNAME: openmrs
+      OMRS_CONFIG_CONNECTION_PASSWORD: openmrs_local
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/openmrs"]
+      timeout: 5s
+    volumes:
+      - openmrs-data:/openmrs/data
+
+  openmrs-db:
+    image: mariadb:10.11.7
+    restart: unless-stopped
+    command: "mysqld --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci"
+    environment:
+      MYSQL_DATABASE: openmrs
+      MYSQL_USER: openmrs
+      MYSQL_PASSWORD: openmrs_local
+      MYSQL_ROOT_PASSWORD: openmrs_root_local
+    volumes:
+      - openmrs-db-data:/var/lib/mysql
+
+  # `make seed`: synthetic personas into OpenMRS over FHIR, consents into messaging, a community worker into community.
+  seed:
+    image: python:3.12-slim
+    profiles: [seed]
+    working_dir: /seed
+    volumes:
+      - ./openmrs:/seed:ro
+    environment:
+      OPENMRS_URL: http://openmrs-gateway/openmrs
+      OPENMRS_USER: ${OPENMRS_USER:-admin}
+      OPENMRS_PASSWORD: ${OPENMRS_PASSWORD:-Admin123}
+      MESSAGING_URL: http://messaging:8080
+      COMMUNITY_URL: http://community:8080
+      OPENMRS_INTEGRATION_URL: http://openmrs-integration:8080
+      MARKET: ${MARKET:-ke}
+    command: ["python", "-I", "seed.py"]
+
+volumes:
+  postgres-data:
+  openmrs-data:
+  openmrs-db-data:

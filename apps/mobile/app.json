@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Daily Notes",
+    "slug": "careloop-africa",
+    "scheme": "dailynotes",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "android": { "package": "africa.careloop.dailynotes", "blockedPermissions": ["android.permission.READ_CONTACTS"] },
+    "web": { "bundler": "metro", "output": "static" },
+    "plugins": ["expo-router", ["expo-sqlite", { "useSQLCipher": true }], "expo-secure-store"]
+  }
+}
