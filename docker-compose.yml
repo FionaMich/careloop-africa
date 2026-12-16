@@ -1,5 +1,6 @@
 # Local stack: `make up`, `make seed`, `make down`. Passwords here are local-only defaults for synthetic data.
-# Ports: gateway 8080, services 8091 to 8095 (Expo Metro keeps 8081), OpenMRS 8090, RabbitMQ console 15672.
+# Ports: gateway 8080 and OpenMRS 8090 on every interface (a phone on the Wi-Fi reaches them); services 8091 to 8095,
+# Postgres, RabbitMQ and its console bound to 127.0.0.1 only, so nothing but the laptop reaches a service or a store directly.
 name: careloop-africa
 
 x-service-env: &service-env
@@ -30,7 +31,7 @@ services:
       - ./infra/postgres/service-roles.sql:/sql/service-roles.sql:ro
       - postgres-data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d loops"]
       interval: 5s
@@ -41,8 +42,8 @@ services:
   rabbitmq:
     image: rabbitmq:4-management
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
@@ -79,7 +80,7 @@ services:
       OpenMrs__Username: ${OPENMRS_USER:-admin}
       OpenMrs__Password: ${OPENMRS_PASSWORD:-Admin123}
       OpenMrs__PollingEnabled: "true"
-    ports: ["8094:8080"]
+    ports: ["127.0.0.1:8094:8080"]
     depends_on: *depends
 
   loops:
@@ -94,7 +95,7 @@ services:
       MODEL_PROVIDER: ${MODEL_PROVIDER:-anthropic}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_INFERENCE_GEO: ${ANTHROPIC_INFERENCE_GEO:-us}
-    ports: ["8091:8080"]
+    ports: ["127.0.0.1:8091:8080"]
     depends_on: *depends
 
   community:
@@ -105,7 +106,7 @@ services:
       <<: *service-env
       ConnectionStrings__Database: Host=postgres;Database=community;Username=community_app_rw;Password=community_app_local
       ConnectionStrings__Migrations: Host=postgres;Database=community;Username=community_migrator;Password=community_migrator_local
-    ports: ["8092:8080"]
+    ports: ["127.0.0.1:8092:8080"]
     depends_on: *depends
 
   messaging:
@@ -117,7 +118,7 @@ services:
       ConnectionStrings__Database: Host=postgres;Database=messaging;Username=messaging_app_rw;Password=messaging_app_local
       ConnectionStrings__Migrations: Host=postgres;Database=messaging;Username=messaging_migrator;Password=messaging_migrator_local
       Simulator__Enabled: "true"
-    ports: ["8093:8080"]
+    ports: ["127.0.0.1:8093:8080"]
     depends_on: *depends
 
   patient-api:
@@ -129,7 +130,7 @@ services:
       ConnectionStrings__Database: Host=postgres;Database=patient_api;Username=patient_api_app_rw;Password=patient_api_app_local
       ConnectionStrings__Migrations: Host=postgres;Database=patient_api;Username=patient_api_migrator;Password=patient_api_migrator_local
       Messaging__BaseUrl: http://messaging:8080
-    ports: ["8095:8080"]
+    ports: ["127.0.0.1:8095:8080"]
     depends_on: *depends
 
   # OpenMRS 3 reference application, as published by the OpenMRS community (R-13). Its database belongs to OpenMRS; we read its APIs only.

@@ -50,3 +50,12 @@ keda:
   prometheus:
     serverAddress: http://prometheus-server.monitoring:80
     requestsPerSecondPerReplica: "50"
+
+# Network policy: default deny; ingress only from the gateway (plus any service named here), egress only to these.
+# Postgres and RabbitMQ are reached by CIDR because managed services sit outside the cluster; set the real ranges per environment.
+networkPolicy:
+  allowIngressFrom: []
+  allowEgressTo:
+    - { name: otel-collector, namespace: observability, port: 4317 }
+    - { cidr: 10.0.0.0/8, port: 5432 }
+    - { cidr: 10.0.0.0/8, port: 5671 }
