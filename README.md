@@ -72,6 +72,7 @@ The threat model, the trust boundaries, the network layout and the eight things 
 - **Services talk through events, not to each other.** The one service-to-service HTTP call is patient-api asking messaging to send a sign-in code.
 - **Phone numbers live in two services only**, encrypted with ASP.NET Data Protection and looked up through a peppered HMAC. They are never in an event, a log or a URL. Device tokens are 256-bit random values stored as HMAC-SHA256; sign-in codes are hashed, five attempts, ten minutes; `auth/start` answers 202 whether or not the number exists.
 - **Discreet by default, proven by tests.** No template in any of the six languages names a condition, a medicine, a clinic type or a result (`EC_MSG_001`, run per pack); the push notification says only "You have an update" (`EC_APP_010`); the deny list in each pack holds the words that must never appear (`HIV`, `VVU`, `ART`, `CCC`, `viral`, `CD4`, `TB` and their translations).
+- **Images come from CI, not from a laptop.** Only an image that passed the Trivy scan on `main` is pushed to `ghcr.io/fionamich/careloop-africa/<service>`, tagged `:main` and `:sha-<commit>`, with the workflow's own token (`packages: write` on that job only). `make up-from-registry` pulls those.
 - **Images and charts.** Chiselled Ubuntu base with no shell, non-root, read-only root filesystem, dropped capabilities, resource limits, a pod disruption budget, a workload identity per service account, secrets from a secret store through the CSI driver. Trivy fails CI on any CRITICAL or HIGH finding with a fix.
 - **Secrets.** gitleaks runs in pre-commit and in CI, a forbidden-files check refuses a tracked `.env` or key, and the example env file holds empty values. The history has been scanned: five commits, 1.46 MB, no leaks.
 
@@ -110,7 +111,7 @@ The personas: **Wanjiku** (Nyeri, 182/112 measured at home by her promoter, basi
 | Country packs | 3 packs, 8 templates each, 16 strings in Kenya and South Africa, 32 in Nigeria (four languages); 40 contract tests each |
 | Message size | One GSM-7 segment for every Kiswahili, English and isiZulu reminder; one UCS-2 segment for every Yoruba, Hausa and Pidgin reminder, tone marks counted |
 | CI | 4 minutes 14 seconds end to end: guards 12 s, patient app tests 34 s, build and test with Testcontainers, six images built and scanned in parallel |
-| Gateway image | 185 MB, chiselled, non-root, health probe in the binary |
+| Images | Six, built and scanned in CI in parallel and pushed to GHCR from `main`; the gateway image is 185 MB, chiselled, non-root, health probe in the binary |
 | Secret scan | 5 commits, 1.46 MB, 441 ms, no leaks |
 | Demo video | 10 scenes, 2 minutes 20 seconds of narration, 17.4 MB at 1920 by 1080 |
 | Default timers (Kenya pack, with the guideline cited in the pack) | Red-flag blood pressure: clinician within 1 hour, escalate after 1 day, close by 7 days. Abnormal blood pressure, glucose and high viral load: nurse within 24 hours, escalate to the community after 3 days (7 for viral load), close by 14 days |
@@ -162,7 +163,8 @@ Requirements: Docker, .NET 10 SDK, Node 24, `make`. No account of any kind.
 
 ```bash
 cp .env.example .env     # add ANTHROPIC_API_KEY only for the live summary; everything else works without it
-make up                  # OpenMRS 3 (four containers), PostgreSQL, RabbitMQ, the collector, the gateway and five services
+make up                  # OpenMRS 3 (four containers), PostgreSQL, RabbitMQ, the collector, the gateway and five services, built here
+make up-from-registry    # the same, with the six images CI built and scanned on main pulled from ghcr.io instead of built
 make seed                # the six personas into OpenMRS, their consents, a promoter assignment and Wanjiku's CHP referral
 make test-e2e            # poll OpenMRS, check the worklist, tick the clock, read the SMS, walk the USSD menu, scan the logs for the canary
 open http://localhost:8080/worklist      # the facility worklist
