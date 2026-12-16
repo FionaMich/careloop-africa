@@ -1,0 +1,7 @@
+# gitleaks configuration, used by the CI guards job and by hand. Extends the default rules.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "The example env file holds variable names with empty values; every real value lives in the git-ignored .env"
+paths = ['''^\.env\.example$''']
