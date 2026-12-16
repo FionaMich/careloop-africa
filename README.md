@@ -96,7 +96,7 @@ One working day, 16 December 2026, with Claude Code, following [AGENTS.md](AGENT
 | 11 | [Market pack framework](docs/sections/11-market-pack-framework.md) | [note](docs/learn/11-market-pack-framework.md) |
 | 12 | [South Africa pack](docs/sections/12-south-africa-pack.md) | |
 | 13 | [Nigeria pack](docs/sections/13-nigeria-pack.md) | |
-| 14 | [Hackathon demo](docs/sections/14-hackathon-demo.md) | |
+| 14 | [Three-country demo](docs/sections/14-three-country-demo.md) | |
 
 Screenshots of the running stack are added under `.github/readme/<section>/` as each demo step is recorded; the daily summary is in [docs/daily/2026-12-16.md](docs/daily/2026-12-16.md).
 
