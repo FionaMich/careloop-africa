@@ -37,6 +37,26 @@ for ref, phone, lang, chp, (reason, sys_, dia, hours) in PERSONAS:
     s, b = call("POST", f"{G}/community/v1/cht/reports", report); assert s in (200, 201), (ref, s, b)
     print(f"{ref}: consent={'yes' if phone else 'no'} chp={chp} referral={reason}")
 
+# What OpenMRS would have told us. openmrs-integration polls OpenMRS for return visits and medication orders and publishes
+# ReturnVisitScheduled and MedicationRequested; here the same two events go onto its exchange directly (RabbitMQ management API,
+# local only), so the app's Appointments and Reminders and the loops' missed-visit and missed-refill timers are filled without OpenMRS.
+import base64, datetime, uuid
+RABBIT = "http://127.0.0.1:15672/api/exchanges/%2F/careloop.openmrs-integration/publish"
+def publish(kind, body):
+    eid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"careloop-africa-demo/{kind}/{body['patientRef']}/{body.get('sourceRef') or body.get('requestRef')}"))
+    body = {"eventId": eid, "occurredAt": datetime.datetime.now(datetime.timezone.utc).isoformat(), "version": 1, **body}
+    payload = {"properties": {"content_type": "application/json", "message_id": eid, "type": kind, "headers": {"message-type": kind, "id": eid, "source": "openmrs-integration", "content-type": "application/json"}},
+               "routing_key": "", "payload": json.dumps(body), "payload_encoding": "string"}
+    req = urllib.request.Request(RABBIT, data=json.dumps(payload).encode(), method="POST", headers={"content-type": "application/json", "authorization": "Basic " + base64.b64encode(b"guest:guest").decode()})
+    with urllib.request.urlopen(req, timeout=30) as r: assert json.loads(r.read())["routed"], kind
+# ref -> (next return visit, day the current supply runs out)
+CHART = {"KE-NYR-00412": ("2026-12-18", "2026-12-29"), "KE-KSM-01877": ("2026-12-22", "2027-01-12"), "KE-KSM-02230": ("2026-12-19", "2026-12-26"),
+         "KE-NYR-00988": ("2027-01-06", "2027-01-20"), "KE-MSA-00351": ("2026-12-18", "2026-12-29")}
+for ref, (visit, supply) in CHART.items():
+    publish("ReturnVisitScheduled", {"patientRef": ref, "sourceRef": f"demo-visit-{ref}", "date": visit})
+    publish("MedicationRequested", {"patientRef": ref, "requestRef": f"demo-med-{ref}", "supplyEndsAt": f"{supply}T00:00:00+00:00"})
+print("published a return visit and a medication order for every persona (consumed within about a minute)")
+
 # Otieno signs his phone in to the app and sends a red-flag reading from home. Earlier demo devices are revoked first so a rerun binds cleanly.
 otieno = PERSONAS[1]
 call("POST", f"{G}/patient-api/v1/patients/{otieno[0]}/revoke")
