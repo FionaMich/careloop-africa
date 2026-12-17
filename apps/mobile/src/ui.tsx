@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { ScrollView, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { HeroArt, Press, Stagger } from './motion';
 import { c, f, font, r, s, TAP } from './theme';
 
 /*
@@ -65,10 +66,11 @@ export const BigNumber = ({ value, unit, onDark }: { value: string; unit?: strin
 
 // Layout. Every screen is an ink hero with the one heading, then a scroll of cards on paper.
 export function Screen({ eyebrow, title, subtitle, chips, children, scroll = true, right }: { eyebrow?: string; title: string; subtitle?: string; chips?: ReactNode; children: ReactNode; scroll?: boolean; right?: ReactNode }) {
-  const body = <View style={{ padding: s.md, gap: s.md, paddingBottom: s.xl }}>{children}</View>;
+  const body = <View style={{ padding: s.md, gap: s.md, paddingBottom: s.xl }}><Stagger>{children}</Stagger></View>;
   return (
     <View style={{ flex: 1, backgroundColor: c.paper }}>
-      <View style={{ backgroundColor: c.ink, paddingHorizontal: s.md, paddingTop: s.xl + 4, paddingBottom: s.lg, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, gap: s.sm }}>
+      <View style={{ backgroundColor: c.ink, paddingHorizontal: s.md, paddingTop: s.xl + 4, paddingBottom: s.lg, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, gap: s.sm, overflow: 'hidden' }}>
+        <HeroArt />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           {eyebrow ? <Eyebrow onInk>{eyebrow}</Eyebrow> : <View />}
           {right}
@@ -101,7 +103,7 @@ export const Card = ({ children, tone = 'surface', accent, onPress, style }: { c
       {children}
     </View>
   );
-  return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1 })}>{inner}</Pressable> : inner;
+  return onPress ? <Press accessibilityRole="button" onPress={onPress}>{inner}</Press> : inner;
 };
 
 /** Weekday, day and month in a clay square, the way a wall calendar shows one day. */
@@ -134,7 +136,7 @@ export const Row = ({ icon, title, sub, right, below, onPress, last, tone = 'cla
       {right ?? (onPress ? <Icon name="chevron" color={c.inkMuted} size={20} /> : null)}
     </View>
   );
-  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress}>{inner}</Pressable> : inner;
+  return onPress ? <Press accessibilityRole="button" accessibilityLabel={title} onPress={onPress}>{inner}</Press> : inner;
 };
 
 /** The step tracker from the design: what has happened and what comes next, dots joined by a line. */
@@ -158,11 +160,11 @@ export const Steps = ({ steps }: { steps: { label: string; done: boolean; when?:
 export const Button = ({ label, onPress, tone = 'clay', disabled, icon, compact }: { label: string; onPress: () => void; tone?: 'clay' | 'quiet' | 'urgent' | 'ghost' | 'onInk'; disabled?: boolean; icon?: IconName; compact?: boolean }) => {
   const [b, t, border] = tone === 'clay' ? [c.clay, c.onClay, c.clay] : tone === 'urgent' ? [c.urgent, c.onUrgent, c.urgent] : tone === 'quiet' ? [c.surface, c.ink, c.lineStrong] : tone === 'onInk' ? [c.onInk, c.ink, c.onInk] : ['transparent', c.clay, 'transparent'];
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => ({ minHeight: compact ? TAP : TAP + 8, flexDirection: 'row', gap: s.sm, justifyContent: 'center', alignItems: 'center', paddingHorizontal: compact ? s.md : s.lg, borderRadius: r.button, backgroundColor: b, borderWidth: 1, borderColor: border, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 })}>
+    <Press accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress}
+      style={{ minHeight: compact ? TAP : TAP + 8, flexDirection: 'row', gap: s.sm, justifyContent: 'center', alignItems: 'center', paddingHorizontal: compact ? s.md : s.lg, borderRadius: r.button, backgroundColor: b, borderWidth: 1, borderColor: border, opacity: disabled ? 0.45 : 1 }}>
       {icon ? <Icon name={icon} size={20} color={t} /> : null}
       <Text style={{ fontFamily: font.sansBold, fontSize: f.md, color: t }}>{label}</Text>
-    </Pressable>
+    </Press>
   );
 };
 
