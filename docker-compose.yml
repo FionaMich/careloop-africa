@@ -143,6 +143,7 @@ services:
 
   openmrs-frontend:
     image: openmrs/openmrs-reference-application-3-frontend:${OPENMRS_TAG:-3.9.x}
+    networks: { default: { aliases: [frontend] } } # the OpenMRS gateway (nginx) proxies to this fixed name
     restart: unless-stopped
     environment:
       SPA_PATH: /openmrs/spa
@@ -153,6 +154,7 @@ services:
 
   openmrs-backend:
     image: openmrs/openmrs-reference-application-3-backend:${OPENMRS_TAG:-3.9.x}
+    networks: { default: { aliases: [backend] } } # the OpenMRS gateway (nginx) proxies to this fixed name
     restart: unless-stopped
     depends_on: [openmrs-db]
     environment:
