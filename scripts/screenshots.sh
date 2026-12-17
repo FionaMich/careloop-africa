@@ -9,6 +9,6 @@ shot() { # url out width height
   echo "$3"
 }
 shot worklist "$G/worklist" .github/readme/04-loops-engine/worklist.png 1280 900
-shot simulator "$G/simulator" .github/readme/06-messaging-sms-ussd/simulator.png 480 900
+shot simulator "$G/simulator" .github/readme/06-messaging-sms-ussd/simulator.png 1100 900
 shot openmrs "http://localhost:8090/openmrs/spa/login" .github/readme/02-openmrs-local/openmrs-login.png 1280 800
 shot rabbit "http://localhost:15672" .github/readme/01-repo-ci-and-harness/rabbitmq.png 1280 800
