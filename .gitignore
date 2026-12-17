@@ -35,3 +35,6 @@ video/remotion/out/
 video/remotion/node_modules/
 video/.env
 node_modules
+
+# Expo web export, rebuilt by npx expo export
+apps/mobile/dist/
