@@ -92,11 +92,17 @@ public static class MessagingApi
     }
 
     /// <summary>A sign-in code for the app. The number must already be the one the clinic holds; the code is the only content.</summary>
-    private static async Task<IResult> SendOtp(OtpRequest r, MessagingDb db, Phones phones, Sender sender, CancellationToken ct)
+    /// <summary>At most five codes an hour to one number (EC-MSG-08), so a stolen number cannot be hammered and the patient is not flooded.</summary>
+    public const int SignInCodesPerHour = 5;
+
+    private static async Task<IResult> SendOtp(OtpRequest r, MessagingDb db, Phones phones, Sender sender, TimeProvider clock, CancellationToken ct)
     {
         var e164 = phones.Normalise(r.Phone);
         var consent = e164 is null ? null : await db.Consents.AsNoTracking().SingleOrDefaultAsync(c => c.PhoneHash == phones.Hash(e164), ct);
         if (consent is null) return Results.NotFound(new { reason = "number-not-registered" });
+        var since = clock.GetUtcNow().AddHours(-1);
+        var recent = await db.Messages.CountAsync(m => m.PatientRef == consent.PatientRef && m.TemplateKey == "sign-in-code" && m.CreatedAt >= since, ct);
+        if (recent >= SignInCodesPerHour) return Results.Json(new { reason = "too-many-codes" }, statusCode: StatusCodes.Status429TooManyRequests);
         var result = await sender.SendAsync(null, consent.PatientRef, "sign-in-code", new Dictionary<string, string> { ["code"] = r.Code }, ct);
         await db.SaveChangesAsync(ct);
         return result.Outcome == "Sent" ? Results.Ok(new { consent.PatientRef }) : Results.Conflict(new { reason = result.Outcome });
