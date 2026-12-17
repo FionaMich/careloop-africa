@@ -1,0 +1,17 @@
+# Maestro journey (EC-APP-07): a very high blood pressure shows the emergency screen with the country's number; no model call.
+appId: africa.careloop.dailynotes
+---
+- launchApp
+- tapOn: "Enter your PIN"
+- inputText: "2468"
+- tapOn: "Verify"
+- tapOn: "Numbers"
+- tapOn: "Add a number"
+- tapOn: "Top number"
+- inputText: "190"
+- tapOn: "Bottom number"
+- inputText: "118"
+- tapOn: "Save"
+- assertVisible: "Please get help now"
+- assertVisible: "Call 999"
+- assertVisible: "Your clinic has been told."

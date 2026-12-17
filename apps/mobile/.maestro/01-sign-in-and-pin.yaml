@@ -1,0 +1,29 @@
+# Maestro journey: sign in with an SMS code from the fake gateway, choose a PIN, land on Today.
+# Run against `make up && make seed` with the Android emulator: maestro test apps/mobile/.maestro
+# The code is read from the phone simulator by the shell step, so no real SMS is needed. Synthetic data only.
+appId: africa.careloop.dailynotes
+env:
+  PHONE: "+254700000101"
+  GATEWAY: "http://10.0.2.2:8080"
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Daily Notes"
+- tapOn: "Phone number"
+- inputText: ${PHONE}
+- tapOn: "Send code"
+- runScript:
+    file: read-code.js
+    env:
+      PHONE: ${PHONE}
+      GATEWAY: ${GATEWAY}
+- tapOn: "Code"
+- inputText: ${output.code}
+- tapOn: "Verify"
+- assertVisible: "Choose a 4-digit PIN"
+- tapOn: "Choose a 4-digit PIN"
+- inputText: "2468"
+- tapOn: "Type it again"
+- inputText: "2468"
+- tapOn: "Save"
+- assertVisible: "Today"

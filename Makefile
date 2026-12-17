@@ -42,8 +42,9 @@ test-edge: ## Only the edge-case tests, printed as a table of IDs
 	MARKET=$(MARKET) $(DOTNET) test --solution $(SLN) --filter-trait "Category=EdgeCase" --output Detailed --ignore-exit-code 8 | tee artifacts/edge-cases.log
 	@./scripts/edge-case-report.sh artifacts/edge-cases.log
 
-test-e2e: ## End-to-end journey against the running stack (make up && make seed first)
+test-e2e: ## End-to-end journey against the running stack (make up && make seed first); the Maestro app journeys when maestro and an Android device are present
 	./scripts/e2e.sh
+	@if command -v maestro >/dev/null 2>&1; then maestro test apps/mobile/.maestro; else echo "maestro not installed: app journeys in apps/mobile/.maestro skipped"; fi
 
 test-contract: ## Pact contract tests between products
 	@echo "no Pact contracts: no other product calls CareLoop Africa"; exit 0

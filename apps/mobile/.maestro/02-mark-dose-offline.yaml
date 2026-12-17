@@ -1,0 +1,14 @@
+# Maestro journey (EC-APP-01): a dose marked done in airplane mode is "saved on this phone", then sent when back online.
+appId: africa.careloop.dailynotes
+---
+- launchApp
+- tapOn: "Enter your PIN"
+- inputText: "2468"
+- tapOn: "Verify"
+- setAirplaneMode: enabled
+- assertVisible: "Today"
+- tapOn: "Mark as done"
+- assertVisible: "Saved on this phone. It will be sent when you are online."
+- setAirplaneMode: disabled
+- tapOn: "Update now"
+- assertNotVisible: "Saved on this phone. It will be sent when you are online."
