@@ -17,7 +17,8 @@ async function call<T>(path: string, init: RequestInit & { token?: string }): Pr
   }
   if (res.status === 403) throw new Pending();
   if (!res.ok) throw new Error(`http-${res.status}`);
-  return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+  const text = await res.text(); // 202 Accepted and 204 No Content carry no body
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export const api = {
