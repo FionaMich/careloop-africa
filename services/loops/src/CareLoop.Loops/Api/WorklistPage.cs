@@ -71,7 +71,8 @@ public static class WorklistPage
 
     private static string Label(int sev) => sev switch { 1 => "Emergency", 2 => "Urgent", 3 => "Soon", _ => "Review" };
 
-    private static string Short(string patientRef) => patientRef.Length > 8 ? patientRef[..8] : patientRef;
+    /// <summary>A facility number is shown whole; a long opaque id (an OpenMRS uuid) is cut to its first block.</summary>
+    private static string Short(string patientRef) => patientRef.Length > 16 ? patientRef[..8] : patientRef;
 
     public static string Why(Loop l) => l.Type switch
     {
