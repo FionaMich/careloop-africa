@@ -508,7 +508,7 @@ Lesson: a vendor adapter behind the existing fake costs nothing to keep and lets
 | Recording | Frames captured | Length | GIF |
 | --- | --- | --- | --- |
 | Patient app, sign-in to Kiswahili | 2129 in 46 s | three GIFs of 17, 17 and 14 s | 4.3 MB, 4.1 MB, 3.5 MB |
-| Phone simulator, USSD and SMS | 100 in 20 s | 20 s | 3.5 MB |
+| Phone simulator, USSD and SMS | 100 in 20 s | 20 s | 3.4 MB |
 | Facility worklist, filters | 28 in 14 s | 14 s | 4.2 MB |
 
 The five GIFs are at the top of this README. Lesson: a screencast captures only when pixels change, so a 46 second journey is 2129 frames in the busy parts and nothing in the quiet ones; the thinning step has to hold the last frame, or the GIF runs fast through every pause and the typing looks like a paste.
