@@ -191,6 +191,28 @@ public sealed class MarketPackContractTests
         Assert.Empty(hits);
     }
 
+    /// <summary>Every service keeps its own copy of the events it consumes, so the queue must match them by short name, never by namespace (EC-SVC-03).</summary>
+    [Fact, Trait("Category", "EdgeCase")]
+    public void EC_SVC_03_every_integration_event_carries_its_short_name_as_message_identity()
+    {
+        var root = RepositoryRoot();
+        var missing = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "services"), "Events.cs", SearchOption.AllDirectories).Where(f => f.Contains("Contracts")))
+        {
+            var lines = File.ReadAllLines(file);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(lines[i], @"public sealed record (\w+)\(.*\) : IntegrationEvent");
+                if (m.Success && (i == 0 || lines[i - 1].Trim() != $"[MessageIdentity(\"{m.Groups[1].Value}\")]"))
+                {
+                    missing.Add($"{Path.GetRelativePath(root, file)}: {m.Groups[1].Value}");
+                }
+            }
+        }
+
+        Assert.Empty(missing);
+    }
+
     private static string RepositoryRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
