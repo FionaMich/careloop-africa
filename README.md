@@ -353,16 +353,16 @@ What it produced, read back from the running stack:
 
 ![The facility worklist: five patients sorted by urgency, each loop with its reason, owner, status and escalation time, and the steps so far under each one](.github/readme/04-loops-engine/worklist.png)
 
-![The phone simulator for Wanjiku's number: the welcome message, two sign-in codes and the discreet "your clinic would like to see you" message, all in Kiswahili](.github/readme/06-messaging-sms-ussd/simulator.png)
+![The phone simulator for Akinyi's number, drawn as a basic phone: eight Kiswahili messages from four templates, none naming a condition, with the quick replies 1, 2, 3 and STOP under the inbox](.github/readme/06-messaging-sms-ussd/simulator.png)
 
 ![The same simulator with the USSD menu open at "choose a day", three dates offered](.github/readme/06-messaging-sms-ussd/simulator-ussd.png)
 
-**The patient app, driven in a browser.** The Expo app exports to the web, so the same screens were run in headless Chromium at 360 by 640 against the live stack, through a small same-origin server (`scripts/serve-app.mjs`) and a dependency-free DevTools driver (`scripts/shots.mjs`) that types, clicks and captures. The journey is Mwangi's: phone number, the six-digit code read from the simulator, a PIN, Today with his open loop, the With your clinic tab, a reading of 182/112 entered on Numbers, the red-flag card with the two Kenyan emergency numbers and "Your clinic has been told", and Privacy.
+**The patient app, driven in a browser.** The Expo app exports to the web, so the same screens were run in headless Chromium at 360 by 640 against the live stack, through a small same-origin server (`scripts/serve-app.mjs`) and a dependency-free DevTools driver (`scripts/shots.mjs`) that types, clicks and captures. The journey is Mwangi's: phone number, the six-digit code read from the simulator, a PIN, Today with his open loop and his refill reminder, a reading of 182/112 entered on Numbers, the red-flag card with the two Kenyan emergency numbers and "Your clinic has been told", Appointments with Friday's confirmed visit, With your clinic, Privacy, and Today again in Kiswahili. The pictures below are from the design pass in step 16; the journey and the driver are from this step.
 
-| | | | |
-| --- | --- | --- | --- |
-| ![Sign in: phone number field and "Send me a code"](.github/readme/09-mobile-app/01-sign-in.png) | ![The six-digit code field and Continue](.github/readme/09-mobile-app/02-code.png) | ![Choose a 4-digit PIN, type it again, Save](.github/readme/09-mobile-app/03-pin.png) | ![Today: "Your clinic would like to see you" with today's date](.github/readme/09-mobile-app/04-today.png) |
-| ![With your clinic: the one open loop](.github/readme/09-mobile-app/05-with-your-clinic.png) | ![Numbers: top number 182, bottom number 112, Save](.github/readme/09-mobile-app/06-readings.png) | ![The red-flag card: "Please get help now", Call 999, Call 112, "Your clinic has been told"](.github/readme/09-mobile-app/07-red-flag.png) | ![Privacy: discreet mode, phones signed in, language, Hide, Sign out and clear this phone](.github/readme/09-mobile-app/08-privacy.png) |
+| | | | | |
+| --- | --- | --- | --- | --- |
+| ![Sign in: phone number field and "Send me a code"](.github/readme/09-mobile-app/01-sign-in.png) | ![The six-digit code field and Continue](.github/readme/09-mobile-app/02-code.png) | ![Choose a 4-digit PIN, type it again, Save](.github/readme/09-mobile-app/03-pin.png) | ![Today: "Your clinic would like to see you" as a step tracker, Choose a day, the daily reminder with Mark as done](.github/readme/09-mobile-app/04-today.png) | ![Numbers: top number 182, bottom number 112, Save](.github/readme/09-mobile-app/05-numbers.png) |
+| ![The red-flag card: "Please get help now", Call 999, Call 112, "Your clinic has been told", then 182/112 as the last number](.github/readme/09-mobile-app/06-red-flag.png) | ![Appointments: Friday 18 December confirmed by the clinic, and three other days to pick](.github/readme/09-mobile-app/07-appointments.png) | ![With your clinic: the one open loop with its four steps and Choose a day](.github/readme/09-mobile-app/08-with-your-clinic.png) | ![Privacy: this phone signed in, language, Hide this screen, Discreet mode](.github/readme/09-mobile-app/09-privacy.png) | ![Today in Kiswahili: Habari, Kliniki yako ingependa kukuona, Chagua siku](.github/readme/09-mobile-app/10-today-kiswahili.png) |
 
 The "Offline" footer on Today is the web export talking: the browser build has no secure store, so the step that saves the sync time fails after the items have arrived. On Android the store exists. The reading of 182/112 opened a second loop for Mwangi at the clinic, source `app:`, within the same second.
 
@@ -378,11 +378,41 @@ Measured on 17 December 2026, on the laptop:
 | OpenMRS first-run setup, after | about 12 changesets a minute, 1,727 applied; the module load that follows was still running when the backend was recreated |
 | Demo data script | 18 seconds, 6 loops, 4 inboxes |
 | Referral posted to loop on the worklist | 8 seconds, through RabbitMQ and both outboxes |
-| App journey, eight screens in headless Chromium | 41 seconds |
+| App journey, ten screens in headless Chromium | 41 seconds |
 
 ![OpenMRS 3 sign-in page served by the local reference application](.github/readme/02-openmrs-local/openmrs-login.png)
 
 Lesson: a green CI and scanned images prove the code, not the system. Messages that no service understands look exactly like messages that were handled. The first full run belongs in the plan as a step of its own, with one test that crosses a service boundary.
+
+</details>
+
+<details>
+<summary><strong>16. The design pass</strong>: the patient app, the worklist and the simulator rebuilt to the bar of the sites on Awwwards, with full demo data behind every screen</summary>
+
+The first screenshots proved the journey ran. They did not look like something a clinic would pay for: system fonts, grey rows, a worklist that was a table, empty tabs because no visit or medicine had ever reached the app. This step rebuilt the three faces of the product against one register, studied first on Awwwards and in a reference archive of shipped health and editorial sites: a serif display face over a humanist sans, uppercase eyebrows, one big number per card, cream cards on a deep ink ground, hairline rules, and a step tracker wherever a loop has a next step.
+
+**One token file, three surfaces.** `apps/design-tokens/tokens.json` now carries the full palette (paper, ink, clay, ochre, urgent, ok, each with its tint), two type families, the size scale, radii, spacing and the 48 dp tap target. The patient app reads it through `src/theme.ts`; the worklist and the simulator pages in the .NET services inline the same values. Noto Serif Display for titles and Noto Sans for everything else are bundled with the app (`apps/mobile/assets/fonts`), because the design brief requires Noto for Kiswahili, Yoruba and Hausa marks and a shared phone may have nothing else installed. The contrast test grew from 7 pairs to 16, every one at WCAG AA or better.
+
+**The patient app.** A component kit in `src/ui.tsx` (`Screen` with an ink hero, `Card` with a severity rail, `Steps`, `DateTile`, `BigNumber`, `Pill`, `Row`, `Button`, `Field`) and an inline SVG icon set, so no icon font is loaded. Today opens with the date, a greeting and the one thing the clinic is waiting for, drawn as the step tracker from the design brief with a single clay button under it; then the reminders with Mark as done, the last number, the next appointment as a date tile, and a sync line. Numbers shows the last reading as one large serif figure with its band, two tall fields, and the red-flag card on top when a reading crosses the threshold. Appointments is date tiles with a confirmed pill and three days to pick from. With your clinic shows each open loop as its steps. Privacy lists the phones signed in, the language switch, Hide this screen, Discreet mode and Sign out. The tabs are Today, Numbers, Visits, Clinic and Privacy, short enough to fit at 360 px and 200% text.
+
+**The worklist.** Six stat tiles (emergency, urgent, soon or review, patients, contacted, past deadline), filter chips by owner, and one card per patient with a severity rail, the reason, owner, status pill and escalation time, and a horizontal timeline of what has happened with the next step drawn hollow.
+
+**The phone simulator.** The fake gateway's page now draws an Android basic phone: status bar, a "384 · Messages" app bar, day separators, message bubbles with times, quick-reply chips for 1, 2, 3 and STOP, and the USSD menu as a dialog over the screen. Beside it, a card to pick a number and dial, and a card that counts what the inbox proves: messages, templates used, and named conditions, which is always zero.
+
+**Demo data that fills every tab.** `scripts/demo-data.py` now also publishes two events per persona straight to RabbitMQ, in the same shape `openmrs-integration` would send: a scheduled return visit and a medication request with its supply end date. patient-api turns them into the visit and medicine items the app shows; loops opens a missed-refill expectation from the second. Event ids are fixed, so a second run changes nothing.
+
+| Before this step | After |
+| --- | --- |
+| 7 contrast pairs | 16 |
+| System font on every surface | Noto Serif Display and Noto Sans, bundled |
+| 0 visits and 0 medicines in the app | 5 visits and 5 refills, one per persona |
+| Worklist as an HTML table | Stat tiles, filters, cards with timelines |
+| Simulator as a list | A drawn phone with a USSD dialog |
+| 8 app screenshots | 10, including Kiswahili |
+
+The screenshots in step 15 are from this pass, all taken from the running stack: the worklist and simulator on host-run builds of the two services, the app in headless Chromium at 360 by 740.
+
+Lesson: a design system is one file that three codebases read, not a Figma frame. The first version of the app was built from the tokens and still looked unfinished, because the tokens stopped at colour. Type, radius, spacing and the one chosen accent per screen are what a reader sees first.
 
 </details>
 
