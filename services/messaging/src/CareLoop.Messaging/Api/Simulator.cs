@@ -82,7 +82,7 @@ public static class Simulator
         const $=s=>document.querySelector(s);let market={};let sid=null;let base='';
         // Served straight from this service the API is at /v1; behind the gateway it sits under /messaging.
         async function load(){let r=await fetch(base+'/v1/simulator/market');if(!r.ok){base='/messaging';r=await fetch(base+'/v1/simulator/market');}market=await r.json();
-          $('#market').innerHTML=`<span class="pill clay">${market.country} (${market.code})</span><span class="pill">USSD ${market.ussdCode}</span>`+market.languages.map(l=>`<span class="pill ok">${l==='sw'?'Kiswahili':l==='en'?'English':l}</span>`).join('');
+          const langName=l=>{try{return new Intl.DisplayNames([l],{type:'language'}).of(l)||l}catch{return l}};$('#market').innerHTML=`<span class="pill clay">${market.country} (${market.code})</span><span class="pill">USSD ${market.ussdCode}</span>`+market.languages.map(l=>`<span class="pill ok">${langName(l)}</span>`).join('');
           $('#hdr').textContent=`Synthetic data · ${market.country}`;$('#dial').textContent='Dial '+market.ussdCode;$('#ussdCode').textContent='USSD '+market.ussdCode;$('#sender').textContent=market.ussdCode.replace(/[*#]/g,'')+'  ·  Messages';if(!$('#phone').value)$('#phone').value=localStorage.phone||'';inbox();}
         const dayOf=d=>d.toDateString()===new Date().toDateString()?'Today':d.toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'});
         async function inbox(){const p=$('#phone').value.trim();if(!p)return;localStorage.phone=p;const r=await fetch(base+'/v1/simulator/inbox?phone='+encodeURIComponent(p));if(!r.ok)return;const items=await r.json();const box=$('#inbox');box.innerHTML='';let day='';
