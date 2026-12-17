@@ -13,6 +13,10 @@ public sealed class Device
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? LastSeenAt { get; set; }
     public int PushesPending { get; set; }
+    /// <summary>"patient" or "helper". A helper is a caregiver's phone the facility allowed for a time (EC-APP-06).</summary>
+    public string Role { get; set; } = "patient";
+    /// <summary>When a helper's access ends: the review date the facility set, or the day the patient reaches the age of consent, whichever is first. Null for the patient's own phones.</summary>
+    public DateTimeOffset? AccessEndsAt { get; set; }
 }
 
 /// <summary>A sign-in code in flight. Only its hash and the phone's hash are kept; the number itself never enters this service.</summary>

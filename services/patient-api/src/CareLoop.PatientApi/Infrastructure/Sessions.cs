@@ -23,6 +23,13 @@ public sealed class Sessions(IConfiguration config)
         var device = await db.Devices.SingleOrDefaultAsync(d => d.TokenHash == hash, ct);
         if (device is null) return null;
         device.LastSeenAt = clock.GetUtcNow();
+        if (device.Status != DeviceStatus.Revoked && device.AccessEndsAt is { } ends && ends <= clock.GetUtcNow())
+        {
+            // A helper past its review date, or a patient now old enough to decide alone: access ends and the phone wipes on this call (EC-APP-06).
+            device.Status = DeviceStatus.Revoked;
+            await db.SaveChangesAsync(ct);
+        }
+
         return device;
     }
 

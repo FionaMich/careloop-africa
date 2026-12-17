@@ -13,6 +13,7 @@ namespace CareLoop.PatientApi.Api;
 public sealed record StartSignIn(string Phone);
 public sealed record VerifySignIn(string Phone, string Code, string DeviceLabel);
 public sealed record SyncItem(string ClientId, string Kind, JsonElement Payload, DateTimeOffset At);
+public sealed record HelperRequest(DateTimeOffset AccessEndsAt);
 public sealed record SyncRequest(IReadOnlyList<SyncItem> Events, DateTimeOffset? Since);
 
 public static class PatientApi
@@ -27,7 +28,7 @@ public static class PatientApi
             var me = await sessions.ResolveAsync(http, db, clock, ct);
             if (me is null) return Results.Unauthorized();
             if (me.Status == DeviceStatus.Revoked) return Sessions.Wipe();
-            return Results.Ok(await db.Devices.AsNoTracking().Where(d => d.PatientRef == me.PatientRef).Select(d => new { d.Id, d.Label, d.Status, d.LastSeenAt }).ToListAsync(ct));
+            return Results.Ok(await db.Devices.AsNoTracking().Where(d => d.PatientRef == me.PatientRef).Select(d => new { d.Id, d.Label, d.Status, d.LastSeenAt, d.Role, d.AccessEndsAt }).ToListAsync(ct));
         });
         v1.MapPost("/me/devices/{id:guid}/confirm", async (Guid id, HttpContext http, PatientApiDb db, Sessions sessions, TimeProvider clock, CancellationToken ct) =>
         {
@@ -52,6 +53,17 @@ public static class PatientApi
         {
             var n = await db.Devices.Where(d => d.PatientRef == patientRef && d.Status != DeviceStatus.Revoked).ExecuteUpdateAsync(s => s.SetProperty(d => d.Status, DeviceStatus.Revoked), ct);
             return Results.Ok(new { revoked = n });
+        });
+        // Facility side: a caregiver's phone is a helper with an end date, the earlier of the review date and the patient's age of consent (EC-APP-06).
+        v1.MapPost("/patients/{patientRef}/devices/{id:guid}/helper", async (string patientRef, Guid id, HelperRequest r, PatientApiDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var device = await db.Devices.SingleOrDefaultAsync(d => d.Id == id && d.PatientRef == patientRef, ct);
+            if (device is null) return Results.NotFound();
+            if (r.AccessEndsAt <= clock.GetUtcNow()) throw new DomainRuleViolation("helper-end-in-past", "Helper access must end in the future.");
+            device.Role = "helper";
+            device.AccessEndsAt = r.AccessEndsAt;
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
         });
         // The fake push: the app polls for a count; the only payload a real push would carry is "You have an update" (EC-APP-10).
         v1.MapGet("/me/push", async (HttpContext http, PatientApiDb db, Sessions sessions, MarketPack pack, TimeProvider clock, CancellationToken ct) =>

@@ -28,7 +28,7 @@ export const api = {
   sync: (token: string, events: Queued[], since: string | null) =>
     call<SyncResponse>('/sync', { method: 'POST', token, body: JSON.stringify({ events: events.map((e) => ({ clientId: e.clientId, kind: e.kind, payload: e.payload, at: e.at })), since }) }),
   push: (token: string) => call<{ pending: number; title: string; body: string }>('/me/push', { method: 'GET', token }),
-  devices: (token: string) => call<{ id: string; label: string; status: string; lastSeenAt: string | null }[]>('/me/devices', { method: 'GET', token }),
+  devices: (token: string) => call<{ id: string; label: string; status: string; lastSeenAt: string | null; role: string; accessEndsAt: string | null }[]>('/me/devices', { method: 'GET', token }),
   confirmDevice: (token: string, id: string) => call<void>(`/me/devices/${id}/confirm`, { method: 'POST', token }),
   signOut: (token: string) => call<void>('/me/sign-out', { method: 'POST', token }),
 };

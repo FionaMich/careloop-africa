@@ -10,7 +10,7 @@ export const strings = {
     pendingDevice: 'This phone is waiting to be confirmed by your other phone or your clinic.',
     setPin: 'Choose a 4-digit PIN', confirmPin: 'Type it again', pinHint: 'Only you should know it. The app locks when you put the phone down.', enterPin: 'Enter your PIN', welcomeBack: 'Welcome back', unlock: 'Unlock',
     wrongPin: 'That is not right.', wipedAfterPins: 'Too many tries. Your notes were cleared. Sign in again.',
-    today: 'Today', greeting: 'Hello', oneThingFirst: 'One thing first.', medicines: 'Reminders', readings: 'Numbers', visits: 'Appointments', loops: 'With your clinic', privacy: 'Privacy', tabVisits: 'Visits', tabLoops: 'Clinic',
+    today: 'Today', greeting: 'Hello', oneThingFirst: 'One thing first.', medicines: 'Reminders', readings: 'Numbers', visits: 'Your visits', loops: 'With your clinic', privacy: 'Privacy', tabVisits: 'Visits', tabLoops: 'Clinic',
     withClinic: 'with your clinic', remindersWord: 'reminders', nothingToday: 'Nothing waiting for you today.', seeDetails: 'See details', seeAll: 'See all',
     yourReminders: 'Your reminders', reminderTitle: 'Daily reminder', refillBy: 'Refill by', markDone: 'Mark as done', doneToday: 'Done today', takenAt: 'Done',
     yourNumbers: 'Your numbers', lastNumber: 'Last number', noNumbers: 'No numbers yet. Add your first one.', addReading: 'Add a number', addNumberHint: 'Two numbers from your machine, top then bottom.',
@@ -23,7 +23,7 @@ export const strings = {
     redFlagTitle: 'Please get help now', redFlagBody: 'This number is very high. Call the emergency number or go to the nearest facility now.', call: 'Call', emergencyNotice: 'Your clinic has been told.',
     everythingSent: 'Everything sent to your clinic', itemsWaiting: 'saved on this phone, will send when online', lastSync: 'Updated', sync: 'Update now', offline: 'Offline',
     discreetTitle: 'Discreet mode', discreetModeOn: 'The app name, icon and notifications never say what this is for.', language: 'Language', hide: 'Hide this screen', hideSub: 'Shows the lock screen at once',
-    devices: 'Phones signed in', phonesSub: 'Sign out a phone you no longer use', thisPhone: 'This phone', active: 'Signed in', pending: 'Waiting to be confirmed', confirmDevice: 'Confirm',
+    devices: 'Phones signed in', phonesSub: 'Sign out a phone you no longer use', thisPhone: 'This phone', active: 'Signed in', pending: 'Waiting to be confirmed', confirmDevice: 'Confirm', helperUntil: 'Helper, until',
     signOut: 'Sign out and clear this phone', signOutSub: 'Removes everything saved on this phone', pushTitle: 'You have an update',
   },
   sw: {
@@ -46,7 +46,7 @@ export const strings = {
     redFlagTitle: 'Tafadhali pata msaada sasa', redFlagBody: 'Nambari hii iko juu sana. Piga nambari ya dharura au nenda kituo cha karibu sasa.', call: 'Piga', emergencyNotice: 'Kliniki yako imearifiwa.',
     everythingSent: 'Kila kitu kimetumwa kwa kliniki yako', itemsWaiting: 'zimehifadhiwa kwenye simu hii, zitatumwa ukiwa mtandaoni', lastSync: 'Imesasishwa', sync: 'Sasisha sasa', offline: 'Nje ya mtandao',
     discreetTitle: 'Hali ya siri', discreetModeOn: 'Jina la programu, ikoni na arifa hazisemi kamwe hii ni ya nini.', language: 'Lugha', hide: 'Ficha skrini hii', hideSub: 'Inaonyesha skrini ya kufunga mara moja',
-    devices: 'Simu zilizoingia', phonesSub: 'Ondoa simu usiyoitumia tena', thisPhone: 'Simu hii', active: 'Imeingia', pending: 'Inasubiri kuthibitishwa', confirmDevice: 'Thibitisha',
+    devices: 'Simu zilizoingia', phonesSub: 'Ondoa simu usiyoitumia tena', thisPhone: 'Simu hii', active: 'Imeingia', pending: 'Inasubiri kuthibitishwa', confirmDevice: 'Thibitisha', helperUntil: 'Msaidizi, hadi',
     signOut: 'Ondoka na ufute simu hii', signOutSub: 'Inafuta kila kitu kilichohifadhiwa kwenye simu hii', pushTitle: 'Una taarifa mpya',
   },
 } as const;

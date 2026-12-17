@@ -36,6 +36,32 @@ public sealed class DeviceBindingTests(IntegrationFixture fixture)
         Assert.All(devices.EnumerateArray(), d => Assert.Equal("Active", d.GetProperty("status").GetString()));
     }
 
+    [Fact, Trait("Category", "EdgeCase")]
+    public async Task EC_APP_006_a_helper_phone_loses_access_at_its_end_date_and_is_told_to_wipe()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = fixture.App.CreateClient();
+        var phone = MarketPack.Load("ke").Phone.ToE164("0700000" + Random.Shared.Next(600, 999))!;
+        var patientRef = $"helper-{Guid.NewGuid():N}";
+        var helper = await VerifyAsync(client, phone, patientRef, "mother's phone", ct);
+        var deviceId = helper.GetProperty("deviceId").GetGuid();
+
+        var inThePast = await client.PostAsJsonAsync($"/v1/patients/{patientRef}/devices/{deviceId}/helper", new { accessEndsAt = DateTimeOffset.UtcNow.AddMinutes(-1) }, ct);
+        Assert.Equal(HttpStatusCode.Conflict, inThePast.StatusCode);
+
+        var marked = await client.PostAsJsonAsync($"/v1/patients/{patientRef}/devices/{deviceId}/helper", new { accessEndsAt = DateTimeOffset.UtcNow.AddSeconds(2) }, ct);
+        Assert.Equal(HttpStatusCode.NoContent, marked.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new("Bearer", helper.GetProperty("token").GetString());
+        var before = await client.PostAsJsonAsync("/v1/sync", new { events = Array.Empty<object>(), since = (string?)null }, ct);
+        Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+
+        await Task.Delay(TimeSpan.FromSeconds(2.5), ct);
+        var after = await client.PostAsJsonAsync("/v1/sync", new { events = Array.Empty<object>(), since = (string?)null }, ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
+        Assert.True((await after.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("wipe").GetBoolean());
+    }
+
     /// <summary>Plants a sign-in code the way /auth/start would after messaging delivered it, then verifies it.</summary>
     private async Task<JsonElement> VerifyAsync(HttpClient client, string phone, string patientRef, string label, CancellationToken ct)
     {

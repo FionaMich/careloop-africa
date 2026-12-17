@@ -1,10 +1,23 @@
+import { Platform } from 'react-native';
 import tokens from '../../design-tokens/tokens.json';
 
 /** Clay and ink, shared with the worklist and the phone simulator (apps/design-tokens). */
 export const c = tokens.color;
 export const r = tokens.radius;
 export const s = tokens.space;
-export const f = tokens.font.sizes;
+/**
+ * Android scales Text by the system font size on its own (allowFontScaling). The web preview cannot, so there the scale comes from
+ * ?fontScale=2 or localStorage, which is how the 200% check in EC-APP-09 is run on the exported app.
+ */
+const webScale = (() => {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return 1;
+  const q = new URLSearchParams(window.location.search).get('fontScale');
+  if (q) window.localStorage.setItem('fontScale', q);
+  return Number(window.localStorage.getItem('fontScale') || 1) || 1;
+})();
+/** The hero title grows to 150% at most, so a long title never breaks mid-word on a 360 px screen (EC-APP-09). */
+export const heroSize = Math.min(Math.round((tokens.font.sizes.xl + 4) * webScale), Math.round((tokens.font.sizes.xl + 4) * 1.5));
+export const f = Object.fromEntries(Object.entries(tokens.font.sizes).map(([k, v]) => [k, Math.round(v * webScale)])) as typeof tokens.font.sizes;
 export const TAP = tokens.tap.min;
 
 /**

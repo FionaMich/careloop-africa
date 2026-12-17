@@ -2,7 +2,7 @@ import { type ReactNode } from 'react';
 import { ScrollView, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { HeroArt, Press, Stagger } from './motion';
-import { c, f, font, r, s, TAP } from './theme';
+import { c, f, font, heroSize, r, s, TAP } from './theme';
 
 /*
  * The patient app's kit: one serif heading in an ink hero, cream cards with a hairline, date tiles, pills, a step tracker, an icon
@@ -45,7 +45,7 @@ export const Eyebrow = ({ children, onInk }: { children: ReactNode; onInk?: bool
   <Text style={{ fontFamily: font.sansBold, fontSize: f.xs, letterSpacing: 1.2, textTransform: 'uppercase', color: onInk ? c.onInkMuted : c.inkMuted }}>{children}</Text>
 );
 export const Display = ({ children, onInk }: { children: ReactNode; onInk?: boolean }) => (
-  <Text accessibilityRole="header" style={{ fontFamily: font.display, fontSize: f.xl + 4, lineHeight: (f.xl + 4) * 1.15, color: onInk ? c.onInk : c.ink }}>{children}</Text>
+  <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={{ fontFamily: font.display, fontSize: heroSize, lineHeight: heroSize * 1.15, color: onInk ? c.onInk : c.ink }}>{children}</Text>
 );
 export const Title = ({ children, onDark }: { children: ReactNode; onDark?: boolean }) => (
   <Text style={{ fontFamily: font.display, fontSize: f.lg, lineHeight: f.lg * 1.3, color: onDark ? c.onInk : c.ink }}>{children}</Text>
@@ -71,7 +71,7 @@ export function Screen({ eyebrow, title, subtitle, chips, children, scroll = tru
     <View style={{ flex: 1, backgroundColor: c.paper }}>
       <View style={{ backgroundColor: c.ink, paddingHorizontal: s.md, paddingTop: s.xl + 4, paddingBottom: s.lg, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, gap: s.sm, overflow: 'hidden' }}>
         <HeroArt />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: s.sm }}>
           {eyebrow ? <Eyebrow onInk>{eyebrow}</Eyebrow> : <View />}
           {right}
         </View>
@@ -110,7 +110,7 @@ export const Card = ({ children, tone = 'surface', accent, onPress, style }: { c
 export const DateTile = ({ weekday, day, month, tone = 'clay' }: { weekday: string; day: string; month: string; tone?: 'clay' | 'paper' }) => (
   <View style={{ width: 64, borderRadius: r.tile, backgroundColor: tone === 'clay' ? c.clay : c.paper, alignItems: 'center', paddingVertical: s.sm }}>
     <Text style={{ fontFamily: font.sansBold, fontSize: f.xs, color: tone === 'clay' ? c.onClay : c.inkMuted, textTransform: 'uppercase', letterSpacing: 0.8 }}>{weekday}</Text>
-    <Text style={{ fontFamily: font.display, fontSize: 28, lineHeight: 32, color: tone === 'clay' ? c.onClay : c.ink }}>{day}</Text>
+    <Text style={{ fontFamily: font.display, fontSize: f.xl - 2, lineHeight: f.xl + 2, color: tone === 'clay' ? c.onClay : c.ink }}>{day}</Text>
     <Text style={{ fontFamily: font.sans, fontSize: f.xs, color: tone === 'clay' ? c.onClay : c.inkMuted }}>{month}</Text>
   </View>
 );

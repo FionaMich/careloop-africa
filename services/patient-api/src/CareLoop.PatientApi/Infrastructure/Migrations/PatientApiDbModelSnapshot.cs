@@ -65,6 +65,10 @@ namespace CareLoop.PatientApi.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("AccessEndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("access_ends_at");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -86,6 +90,11 @@ namespace CareLoop.PatientApi.Infrastructure.Migrations
                     b.Property<int>("PushesPending")
                         .HasColumnType("integer")
                         .HasColumnName("pushes_pending");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("role");
 
                     b.Property<string>("Status")
                         .IsRequired()

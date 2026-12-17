@@ -515,6 +515,24 @@ The five GIFs are at the top of this README. Lesson: a screencast captures only 
 
 </details>
 
+<details>
+<summary><strong>19. Finishing the app</strong>: helper phones that expire, and every screen checked at 200% text</summary>
+
+Two items from the app's section were still marked planned. Both are closed.
+
+**Helper access (EC-APP-06).** A caregiver's phone, a mother's or a neighbour's, can be signed in for a patient, but it must not stay signed in forever: the facility sets a review date, and for a minor the date the patient reaches the country's age of consent. `POST /v1/patients/{ref}/devices/{id}/helper` marks a verified phone as a helper with that end date; a date in the past is refused with a 409 and a reason code. When the date passes, the next call from that phone is answered 401 with a wipe order, exactly as a revoked phone is, and the patient's own Privacy screen lists it as "Helper, until 18 Dec". The test binds a helper, sets a two-second end date, syncs once, waits, and proves the second sync is refused and told to wipe.
+
+**200% text (EC-APP-09).** Android scales text by the system setting; the web export cannot, so `src/theme.ts` reads `?fontScale=2` on web and scales the token sizes, and the screenshot plan loads every screen that way at 360 by 640. Three real breaks showed up and were fixed: the tab labels truncated to "Tod" and "Priv" (labels now grow to 120% at most and the bar height follows), the hero title broke "Appointments" in the middle of the word (the title grows to 150% at most and now reads "Your visits", which is what the tab says), and the Discreet mode pill ran off the right edge of the PIN screen (the header row wraps). A fourth finding was in the build, not the screens: the static web export pre-renders each page at normal size and React keeps those styles after hydration, so the first screen ignored the scale until a navigation. The export is now a single-page build.
+
+| | | | |
+| --- | --- | --- | --- |
+| ![Sign in at 200% text: the Discreet mode pill wrapped under the eyebrow, Daily Notes, the phone field](.github/readme/09-mobile-app/x2-01-sign-in.png) | ![Choose a 4-digit PIN at 200%: the title on two lines, the two PIN fields side by side](.github/readme/09-mobile-app/x2-03-pin.png) | ![Today at 200%: Hello, One thing first, two count pills, the clinic card, all five tab labels whole](.github/readme/09-mobile-app/x2-04-today.png) | ![Numbers at 200%: Your numbers on two lines, the last reading card](.github/readme/09-mobile-app/x2-05-numbers.png) |
+| ![Visits at 200%: Your visits, 1 upcoming, Friday 18 December confirmed by your clinic](.github/readme/09-mobile-app/x2-07-appointments.png) | ![Privacy at 200%: the discreet mode line, Phones signed in, This phone](.github/readme/09-mobile-app/x2-09-privacy.png) | ![Today in Kiswahili at 200%: Habari, Jambo moja kwanza, the five tabs Leo, Nambari, Miadi, Kliniki, Faragha](.github/readme/09-mobile-app/x2-10-today-kiswahili.png) | |
+
+Numbers: patient-api 9 tests, Jest 13 tests, `tsc` clean. A side effect of the retakes: Mwangi's number hit the five-codes-an-hour limit, so the last run signed in as Akinyi. The limit exists so a number cannot be probed (EC-MSG-08), and it held.
+
+</details>
+
 ## Future work
 
 CareLoop Africa closed its first day on 16 December 2026 with these items designed but not built, or built but not yet proven on the running stack:
@@ -522,7 +540,6 @@ CareLoop Africa closed its first day on 16 December 2026 with these items design
 - **The seeded OpenMRS journey.** The stack now runs end to end on the laptop with demo data posted through the services (step 15). `make seed` against a live OpenMRS, which creates the personas in the chart and lets `openmrs-integration` open the viral load, glucose and missed-visit loops by polling, still waits on OpenMRS finishing its first-run setup on this disk; `scripts/e2e.sh` runs after it.
 - **The OpenMRS 3 module built with the O3 tooling** and loaded into the local app shell; today it is type-checked and its logic is tested.
 - **The clickable design prototype and the 200% text check** on a 360 by 640 device, and Maestro journeys for the app.
-- **Helper access and minors** (`EC-APP-06`), and a per-phone rate limit on sign-in.
 - **Facility authentication** (`Gateway:Auth` with Entra ID or Keycloak and the care-team policy), provider signatures on the webhooks, TLS, a dedicated OpenMRS user: the eight items in [SECURITY.md](SECURITY.md).
 - **k6 load tests, Toxiproxy chaos tests, Pact contracts**, and the kind cluster with Tilt.
 - **A real CHT instance, a real SMS and USSD gateway sandbox, and a cloud demo** in Azure South Africa North: each is a new vendor or region and needs a yes first.

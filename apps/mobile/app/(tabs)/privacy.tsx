@@ -2,13 +2,14 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { api } from '../../src/api';
 import { useApp } from '../../src/app-state';
+import { dateShort } from '../../src/theme';
 import { Button, Card, Pill, Row, Screen, Section } from '../../src/ui';
 
 /** Which phones are signed in, confirm a new one (EC-APP-05), language, hide, and sign out with a wipe (EC-APP-04). */
 export default function Privacy() {
   const router = useRouter();
   const { t, token, signOut, lang, setLang, lock } = useApp();
-  const [devices, setDevices] = useState<{ id: string; label: string; status: string }[]>([]);
+  const [devices, setDevices] = useState<{ id: string; label: string; status: string; role?: string; accessEndsAt?: string | null }[]>([]);
   const reload = () => { if (token) api.devices(token).then(setDevices).catch(() => undefined); };
   useEffect(reload, [token]);
   return (
@@ -16,7 +17,7 @@ export default function Privacy() {
       <Section title={t.devices}>
         <Card>
           {devices.length === 0 ? <Row icon="phone" title={t.thisPhone} sub={t.active} last /> : devices.map((d, i) => (
-            <Row key={d.id} icon="phone" tone={d.status === 'Active' ? 'ok' : 'clay'} title={d.label} sub={d.status === 'Active' ? t.active : t.pending} last={i === devices.length - 1}
+            <Row key={d.id} icon="phone" tone={d.status === 'Active' ? 'ok' : 'clay'} title={d.label} sub={d.role === 'helper' && d.accessEndsAt ? `${t.helperUntil} ${dateShort(d.accessEndsAt.slice(0, 10), lang)}` : d.status === 'Active' ? t.active : t.pending} last={i === devices.length - 1}
               right={d.status === 'PendingConfirmation' && token ? <Button label={t.confirmDevice} tone="quiet" compact onPress={() => api.confirmDevice(token, d.id).then(reload)} /> : <Pill tone={d.status === 'Active' ? 'ok' : 'ochre'} icon={d.status === 'Active' ? 'check' : 'clock'}>{d.status === 'Active' ? t.active : t.pending}</Pill>} />
           ))}
         </Card>
