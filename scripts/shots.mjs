@@ -11,7 +11,7 @@ const port = 9333;
 const proc = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', `--remote-debugging-port=${port}`, '--user-data-dir=/tmp/claude-1000/s/083838940380/scratchpad/chrome-profile', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let targets;
-for (let i = 0; i < 50 && !targets; i++) { await sleep(300); targets = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).catch(() => null); }
+for (let i = 0; i < 120 && !targets; i++) { await sleep(500); targets = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let id = 0; const waiting = new Map();
@@ -22,8 +22,7 @@ const evaluate = async (expression) => (await send('Runtime.evaluate', { express
 for (const shot of plan) {
   await send('Emulation.setDeviceMetricsOverride', { width: shot.width, height: shot.height, deviceScaleFactor: shot.scale ?? 2, mobile: !!shot.mobile });
   if (shot.storage) { await send('Page.navigate', { url: shot.url }); await sleep(800); for (const [k, v] of Object.entries(shot.storage)) await evaluate(`localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)})`); }
-  await send('Page.navigate', { url: shot.url });
-  await sleep(shot.wait ?? 1500);
+  if (shot.url) { await send('Page.navigate', { url: shot.url }); await sleep(shot.wait ?? 1500); } // no url: carry on in the page the last shot left
   for (const step of shot.steps ?? []) { if (typeof step === 'number') await sleep(step); else { const r = await evaluate(step); console.log(String(r).slice(0,400)); if (r === false) console.error('step did nothing:', step); } }
   const { result } = await send('Page.captureScreenshot', { format: 'png' });
   mkdirSync(dirname(shot.out), { recursive: true });
