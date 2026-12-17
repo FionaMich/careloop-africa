@@ -1,3 +1,4 @@
+using CareLoop.Markets;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -15,7 +16,7 @@ public sealed class DeviceBindingTests(IntegrationFixture fixture)
     {
         var ct = TestContext.Current.CancellationToken;
         using var client = fixture.App.CreateClient();
-        var phone = "+254700000" + Random.Shared.Next(600, 999);
+        var phone = MarketPack.Load("ke").Phone.ToE164("0700000" + Random.Shared.Next(600, 999))!; // a national-format synthetic number; the pack adds the country code
         var patientRef = $"binding-{Guid.NewGuid():N}";
 
         var first = await VerifyAsync(client, phone, patientRef, "first phone", ct);
