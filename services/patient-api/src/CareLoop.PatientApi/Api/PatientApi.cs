@@ -126,14 +126,15 @@ public static class PatientApi
         foreach (var e in r.Events)
         {
             if (await db.ClientEvents.AnyAsync(c => c.ClientId == e.ClientId, ct)) { accepted.Add(e.ClientId); continue; }
-            db.ClientEvents.Add(new ClientEvent { ClientId = e.ClientId, PatientRef = me.PatientRef, Kind = e.Kind, Payload = e.Payload.GetRawText(), At = e.At, ReceivedAt = clock.GetUtcNow() });
+            var at = e.At.ToUniversalTime(); // phones send their local offset; Postgres stores UTC only
+            db.ClientEvents.Add(new ClientEvent { ClientId = e.ClientId, PatientRef = me.PatientRef, Kind = e.Kind, Payload = e.Payload.GetRawText(), At = at, ReceivedAt = clock.GetUtcNow() });
             switch (e.Kind)
             {
                 case "reading":
                     var code = e.Payload.GetProperty("code").GetString() ?? throw new DomainRuleViolation("reading-code", "A reading needs a code.");
                     int? Int(string n) => e.Payload.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : null;
                     decimal? value = e.Payload.TryGetProperty("value", out var val) && val.ValueKind == JsonValueKind.Number ? val.GetDecimal() : null;
-                    await outbox.PublishAsync(new PatientReadingRecorded(me.PatientRef, $"app:{e.ClientId}", code, value, Int("systolic"), Int("diastolic"), e.At));
+                    await outbox.PublishAsync(new PatientReadingRecorded(me.PatientRef, $"app:{e.ClientId}", code, value, Int("systolic"), Int("diastolic"), at));
                     break;
                 case "reschedule":
                     var day = DateOnly.Parse(e.Payload.GetProperty("day").GetString()!);
