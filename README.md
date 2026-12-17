@@ -17,6 +17,17 @@ Closing the loop between the clinic, the community health worker and the patient
 
 Status: built on 16 December 2026 in one working day with Claude Code, following [AGENTS.md](AGENTS.md). "How this was built" below says what exists, with the numbers measured that day; [Future work](#future-work) says what was designed and not finished.
 
+## See it move
+
+Five silent GIFs, each a real recording of the running stack on 17 December 2026 (synthetic data), framed by Remotion. Made with `scripts/record.mjs`, which screencasts a scripted journey through the Chrome DevTools Protocol, so every one can be remade in a minute after a change.
+
+| | |
+| --- | --- |
+| ![Sign in by SMS code, choose a PIN, land on Today](.github/readme/gifs/app-sign-in.gif) | ![Today: mark a dose done, enter a reading in range, then a red-flag reading that shows the emergency numbers](.github/readme/gifs/app-today.gif) |
+| ![Visits: I cannot make it, pick a day; Clinic: every open loop; Privacy; then the app in Kiswahili](.github/readme/gifs/app-visits.gif) | ![A basic phone: dial the USSD code, choose a day, confirm, then reply by SMS, all in Kiswahili and naming no condition](.github/readme/gifs/ussd.gif) |
+
+![The facility worklist: every open loop with its reason, owner and clock, filtered to the community health promoter, then to the late ones](.github/readme/gifs/worklist.gif)
+
 ## Platforms and what CareLoop Africa builds on each
 
 | Platform | What it is | What CareLoop Africa builds there | Why this one |
@@ -122,7 +133,7 @@ The personas: **Wanjiku** (Nyeri, 182/112 measured at home by her promoter, basi
 | App | Who | What |
 | --- | --- | --- |
 | "Daily Notes" (React Native with Expo) | Patients with an Android phone | Today, Readings with the red-flag path and the country's emergency numbers, Visits with reschedule, Loops, Privacy. Offline first on SQLCipher; a reading or a reschedule is never shown as confirmed by the clinic while offline. PIN lock, lock on background, wipe after ten wrong PINs or when the clinic revokes the device |
-| SMS and USSD | Patients with any phone | The same reminders and choices from approved templates; `*384#` opens the menu: next visit, choose a day, call me back |
+| SMS and USSD | Patients with any phone | The same reminders and choices from approved templates; `*384#` opens the menu: next visit, choose a day, call me back. Delivered by the fake gateway on a laptop, by Africa's Talking (sandbox, all three countries) once a key is set |
 | Open loops panel and worklist (OpenMRS 3 frontend module) | Clinicians, inside OpenMRS | Every open loop for the patient with its urgency, rule, value, owner and deadlines; a close form that needs a reason and evidence; a facility worklist sorted by urgency |
 | CHT tasks | Community health promoters, in their own app | Follow-up tasks with a due date, capped at eight a day; their referrals arrive at the facility as loops |
 | Web phone simulator | The demo | A fake handset at `/simulator`: the SMS inbox and a USSD session, so the whole journey runs with no SIM card |
@@ -175,6 +186,15 @@ make down                # stop and remove volumes
 
 Switch country with `make up MARKET=za` or `MARKET=ng`. Each service also serves `/openapi/v1.json` and `/health/ready` on its loopback port.
 
+**A real gateway, sandbox only.** Patient messages go to the built-in fake gateway and the web phone simulator until an Africa's Talking key exists. To send through the Africa's Talking sandbox instead, put these in `.env` (the sandbox username and host send nothing to a real handset):
+
+```bash
+AFRICASTALKING_API_KEY=<the sandbox key from the Africa's Talking dashboard; never in a commit or a chat>
+AFRICASTALKING_CALLBACK_TOKEN=$(openssl rand -hex 24)   # guards the three callback URLs
+```
+
+Then point the sandbox's callbacks at `https://<your tunnel>/messaging/v1/gateway/africastalking/{sms,delivery,ussd}?token=<that token>`. Without the token the callbacks answer 401; without a configured token they do not exist (404).
+
 ## How this was built
 
 One working day, 16 December 2026, with Claude Code, following [AGENTS.md](AGENTS.md). The build order is the section order; each step below says what was built, the decisions that mattered, and what the screenshots prove. Steps are collapsed; open the ones you want to read.
@@ -195,7 +215,7 @@ The repository starts from a copy of the careloop service template: the shared p
 
 CI runs four jobs: guards (gitleaks over the whole history and a forbidden-files check), build and test (restore, build, the template check, every test project, the three packs, the token contrast test, the module tests, then the edge-case table into the job summary), the patient app tests (`npm ci`, `tsc`, Jest), and six container images built and scanned by Trivy in a matrix. The first four runs failed in zero seconds: the workflow had lost its `jobs:` key when the Epic jobs were cut out of the copied file. The fifth run found two real bugs on the runner that the laptop had not: patient-api did not register the market pack, so ASP.NET treated `MarketPack` as a second request body and every endpoint answered 500; and a loops test asserted on `+254`, which the pack purity test rightly rejected as a country value in the core. Both fixed, the sixth run is the green one below.
 
-![GitHub Actions run on main, all green: guards, build and test, patient app tests, and six container images built and scanned, 4 minutes 14 seconds in total, on 16 December 2026](.github/readme/01-repo-ci-and-harness/ci-green.jpg)
+![GitHub Actions run 25 on main, all green: guards in 12 seconds, build and test in 2 minutes 2 seconds, patient app tests in 26 seconds, then six container images built and scanned, 4 minutes 19 seconds in total, on 17 December 2026](.github/readme/01-repo-ci-and-harness/ci-green.png)
 
 ![Terminal: git log with the six commits of the day, then gitleaks over the history reporting 5 commits scanned, 1.46 MB in 441 ms, no leaks found](.github/readme/01-repo-ci-and-harness/git-log-and-gitleaks.jpg)
 
@@ -380,7 +400,7 @@ Measured on 17 December 2026, on the laptop:
 | Referral posted to loop on the worklist | 8 seconds, through RabbitMQ and both outboxes |
 | App journey, ten screens in headless Chromium | 41 seconds |
 
-![OpenMRS 3 sign-in page served by the local reference application](.github/readme/02-openmrs-local/openmrs-login.png)
+OpenMRS itself has no picture yet. Its backend was still loading modules when these screenshots were taken, and a sign-in page proves nothing, so the chart panel screenshot waits for the first seeded persona's chart to open.
 
 Lesson: a green CI and scanned images prove the code, not the system. Messages that no service understands look exactly like messages that were handled. The first full run belongs in the plan as a step of its own, with one test that crosses a service boundary.
 
@@ -412,7 +432,86 @@ The first screenshots proved the journey ran. They did not look like something a
 
 The screenshots in step 15 are from this pass, all taken from the running stack: the worklist and simulator on host-run builds of the two services, the app in headless Chromium at 360 by 740.
 
+**The platform, piece by piece.** Every picture below is the running stack on 17 December 2026, not a mock-up.
+
+![Terminal: docker compose ps with the gateway, five services, Postgres, RabbitMQ, the OpenTelemetry collector and the OpenMRS containers, their status and ports](.github/readme/01-repo-ci-and-harness/stack-compose.jpg)
+
+![Terminal: the four services answer Healthy on their readiness endpoint through the gateway, then the loops table grouped by type, status and owner: two abnormal blood pressure loops with a nurse, two red-flag loops with a clinician (one scheduled), a referral with a nurse and a referral escalated to the community health promoter](.github/readme/01-repo-ci-and-harness/stack-health.jpg)
+
+![Terminal: one Postgres database per service with its row counts: loops has 6 loops, 10 expectations and 24 processed events; messaging has 4 consents, 47 messages, 42 gateway rows and 7 USSD sessions; community has 5 referrals, 5 assignments and 1 task; patient_api has 10 devices, 16 items and 17 processed events; openmrs_integration has 5 cursors and nothing else until OpenMRS is up](.github/readme/01-repo-ci-and-harness/stack-db.jpg)
+
+![Terminal: the HTTP surface of each service read from its OpenAPI document: loops (worklist, patient loops, close, rules, clock tick, summary approve and discard), messaging (consents, confirm number, withdraw, OTP, gateway receipts and inbound, USSD), community (CHT reports and tasks), patient-api (sign-in, devices, sync, revoke) and openmrs-integration](.github/readme/01-repo-ci-and-harness/stack-api.jpg)
+
+RabbitMQ carries every event between services. The overview shows the publish spike when the demo data script ran, the exchange page shows the fan-out from the loops service to the three services that listen to it, and the queue page shows the dead-letter exchange, durability and the two consumers on the loops inbox.
+
+![RabbitMQ overview after the demo data script: a publish spike to 7 messages a second, 14 connections, 17 channels, 18 exchanges, 16 queues, 13 consumers, one node with 52 MiB in use](.github/readme/01-repo-ci-and-harness/rabbitmq-overview.png)
+
+![RabbitMQ exchange careloop.loops: a durable fanout bound to community.inbox, messaging.inbox and patient-api.inbox](.github/readme/01-repo-ci-and-harness/rabbitmq-exchange-loops.png)
+
+![RabbitMQ queues: a dead-letter queue and an inbox per service, all durable, every inbox with a dead-letter exchange and one consumer, nothing waiting](.github/readme/01-repo-ci-and-harness/rabbitmq-queues.png)
+
+![RabbitMQ queue loops.inbox: durable, dead-letters to careloop.loops.dead-letter, two consumers, five bindings, idle with nothing queued](.github/readme/01-repo-ci-and-harness/rabbitmq-loops-inbox.png)
+
+The worklist in full, then filtered to what the community health promoter owns.
+
+![The whole facility worklist: five patients, six loops, from two emergencies through three urgent, each with its timeline and next step, and the footer that says rules decide every flag and names stay in KenyaEMR](.github/readme/04-loops-engine/worklist-all.png)
+
+![The worklist filtered to the community health promoter: one loop, a community referral with no consent on file, escalated, handed to the CHP with "Community reviews today" as the next step](.github/readme/04-loops-engine/worklist-chp.png)
+
+![The phone simulator for Otieno's number in English: the consent message, the two "your clinic would like to see you" messages for his two loops, and a sign-in code](.github/readme/06-messaging-sms-ussd/simulator-otieno.png)
+
+![Terminal: make test-edge, the table of every edge-case id and its result](.github/readme/01-repo-ci-and-harness/edge-cases.jpg)
+
 Lesson: a design system is one file that three codebases read, not a Figma frame. The first version of the app was built from the tokens and still looked unfinished, because the tokens stopped at colour. Type, radius, spacing and the one chosen accent per screen are what a reader sees first.
+
+</details>
+
+<details>
+<summary><strong>17. Africa's Talking, sandbox only, behind the fake</strong>: the real SMS and USSD gateway with mock tests, and a consent bug the tests found</summary>
+
+Fiona chose Africa's Talking (ADR 0006): one account covers Kenya, Nigeria and South Africa, and the USSD handler was already in its shape (the whole path so far in `text`, `CON` and `END` replies). The fake stays. `Sender.Deliver` still writes the gateway outbox row that the phone simulator reads; a `GatewayDispatcher` background service hands those rows to Africa's Talking every two seconds, and only when `AfricasTalking:ApiKey` is set. Without a key nothing leaves the laptop, which is why `make up`, the tests and the demo still need no account.
+
+What the gateway code does, and what the tests prove with a stubbed HTTP handler (Africa's Talking is never called in a test):
+
+| Piece | Behaviour | Test |
+| --- | --- | --- |
+| `AfricasTalkingGateway.SendAsync` | One form post to `/version1/messaging` with the key in the `apiKey` header; reads the recipient's `statusCode` (100, 101, 102 accepted) and `messageId` | `sends_one_form_post_to_version1_messaging_with_the_key_in_a_header_and_reads_the_message_id` |
+| A refusal (403 insufficient balance, 406 blacklisted, HTTP error) | Not accepted; the warning names only the HTTP status, never the number or the text | `an_http_error_is_not_accepted_and_the_warning_names_only_the_status_code`, EC-MSG-10 |
+| `POST /v1/gateway/africastalking/{sms,delivery,ussd}` | Africa's Talking does not sign callbacks, so each URL carries `?token=` compared in constant time; wrong or missing token is 401, no token configured is 404 | EC-MSG-09 |
+| USSD callback | `sessionId`, `phoneNumber`, `text` in, `CON ...` then `END ...` out as plain text | `a_ussd_callback_answers_in_africas_talking_plain_text_with_CON_then_END` |
+| Incoming SMS callback | `STOP` withdraws consent at once | `an_incoming_sms_saying_STOP_withdraws_consent` |
+| Dispatcher, then delivery report | The outbox row gets the provider's message id; a `Success` report for that id marks the message Delivered | `the_dispatcher_hands_queued_rows_to_the_gateway_and_a_delivery_report_closes_them_by_provider_id` |
+
+The number is decrypted in the dispatcher for the one HTTP call and dropped. `GatewayOutbox` gained `ProviderMessageId`, `ProviderStatus` and `SendAttempts` (migration `GatewayProviderIds`); a row is tried three times at most.
+
+The tests found two bugs in code that had looked fine for a day. A first-time consent never got its welcome message: the sender queried the database for the consent before the new row was saved, so it was refused as "no consent". And a repeated consent re-sent the welcome, which is why the demo data script doubled Otieno's first message. Now the sender looks at the rows tracked in the same unit of work, and the welcome goes once, when consent is first recorded. CI run 50124832296: 48 edge-case tests, 16 ids, all green.
+
+![Terminal: make test-edge from the CI artifact, sixteen edge-case ids from EC-APP-004 to EC-SVC-002 including the new EC-MSG-009 and EC-MSG-010, all Passed, 48 tests, exit code 0](.github/readme/01-repo-ci-and-harness/edge-cases.jpg)
+
+Lesson: a vendor adapter behind the existing fake costs nothing to keep and lets the whole suite stay offline. The mock tests paid for themselves before the vendor was ever called.
+
+</details>
+
+<details>
+<summary><strong>18. Motion, and the GIFs</strong>: the app learns to move on a 2 GB phone, and every journey becomes a silent recording</summary>
+
+**Motion in the app.** `apps/mobile/src/motion.tsx` is the whole kit: `Reveal` lays each card down like a sheet of paper (it rises, tilts flat through a perspective `rotateX`, and fades in, each one a beat after the last), `Press` lets buttons and rows give under the finger and spring back, `HeroArt` draws a slow sun of clay and ochre arcs that drifts behind every screen's heading, and `CountUp` runs a number up the first time it is shown. Only opacity and transforms, all on the native driver, nothing that lays out again per frame, and every one of them switches itself off when the phone asks for reduced motion. `Screen` wraps its children in the stagger, so no screen had to change.
+
+**The GIFs** follow the pattern of the project pages on sohanbhat.me: a flat colour card, the real product recorded inside a device frame, short chapters that light up as the recording reaches them, and one big word stamped at the end. No voice; they loop in the README. The pipeline is three small files:
+
+| Step | File | What it does |
+| --- | --- | --- |
+| Record | `scripts/record.mjs` | Drives a journey in headless Chromium and captures it with the DevTools screencast: `__typeSlow` types one character at a time, `__click` taps with a visible ripple. Writes JPEG frames and their timestamps |
+| Thin | `video/scripts/gif-frames.mjs` | Holds the last frame across quiet gaps and resamples to a steady 12 frames a second |
+| Compose | `video/remotion/src/GifScene.tsx` | The card, the frame, the chapters and the stamp, in the app's own tokens and fonts; rendered with `remotion render --codec=gif` at 10 frames a second |
+
+| Recording | Frames captured | Length | GIF |
+| --- | --- | --- | --- |
+| Patient app, sign-in to Kiswahili | 2129 in 46 s | three GIFs of 17, 17 and 14 s | 4.3 MB, 4.1 MB, 3.5 MB |
+| Phone simulator, USSD and SMS | 100 in 20 s | 20 s | 3.5 MB |
+| Facility worklist, filters | 28 in 14 s | 14 s | 4.2 MB |
+
+The five GIFs are at the top of this README. Lesson: a screencast captures only when pixels change, so a 46 second journey is 2129 frames in the busy parts and nothing in the quiet ones; the thinning step has to hold the last frame, or the GIF runs fast through every pause and the typing looks like a paste.
 
 </details>
 
