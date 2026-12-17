@@ -13,7 +13,7 @@ RUN dotnet publish services/patient-api/src/CareLoop.PatientApi/CareLoop.Patient
     -c Release -o /app --no-restore -p:UseAppHost=false
 
 # Chiseled: no shell, no package manager, non-root by default. Configuration and secrets arrive as environment variables.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
 WORKDIR /app
 COPY --from=build /app .
 # Country packs travel with the image; MARKET picks one at run time (ADR 0004).

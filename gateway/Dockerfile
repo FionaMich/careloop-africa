@@ -8,7 +8,7 @@ COPY gateway/src/ gateway/src/
 RUN dotnet publish gateway/src/CareLoop.Gateway/CareLoop.Gateway.csproj -c Release -o /out --no-restore -p:UseAppHost=false
 
 # The chiselled image has no shell or curl, so the health check is the app's own --healthcheck mode.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
 WORKDIR /app
 COPY --from=build /out .
 ENV ASPNETCORE_URLS=http://+:8080
