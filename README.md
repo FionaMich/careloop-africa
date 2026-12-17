@@ -322,11 +322,75 @@ The demo video is built from code rather than screen-recorded: `video/demo-2026-
 
 </details>
 
+<details>
+<summary><strong>15. First real run on a laptop</strong>: seven defects only a live stack could show, the demo data, the app in a browser</summary>
+
+The images had passed CI, Trivy and the unit and integration suites, and the stack had never run end to end on one machine. Running it on a laptop with a shingled 1 TB disk (about 45 IO operations a second) took a day and found seven defects that no test had reached. Each one is now fixed and, where a test can hold it, tested.
+
+| Defect | Symptom | Fix |
+| --- | --- | --- |
+| Events never crossed a service boundary | Each service keeps its own copy of the events it consumes, under its own namespace. Wolverine matched by full type name, so a referral from `community` was received by `loops`, marked handled, and opened nothing. Every integration test had passed because each one publishes and consumes inside one service | Every event carries a `MessageIdentity` equal to its short name; a guard test (EC-SVC-03) fails the build if one is missing |
+| OpenMRS unreachable through its gateway | Every call to port 8090 answered 502: the OpenMRS 3 nginx proxies to hosts named `backend` and `frontend`, ours were `openmrs-backend` and `openmrs-frontend` | Network aliases in `docker-compose.yml` |
+| Worklist page 500 in the container, 200 on the host | The chiselled .NET image has no time zone database; `TimeZoneInfo.FindSystemTimeZoneById("Africa/Nairobi")` threw. Found by running the same `loops` build on the host and reading the exception in the OpenTelemetry collector | All six images on the `chiseled-extra` base: tzdata and ICU, still no shell, still non-root |
+| Sync failed for a phone on Kenyan time | A reading stamped `+03:00` reached Postgres unconverted and the request died with a 500 | `patient-api` converts every client time to UTC before it stores or publishes it |
+| The app could never sign in | The start call answers 202 with an empty body; the app's API client parsed every non-204 answer as JSON, threw, and showed "Offline". The Maestro journeys that would have caught it need a device, and none had run | The client reads the body as text and parses it only when there is one (EC-APP-11, Jest) |
+| Phone simulator blank behind the gateway | The page fetched `/v1/...`, which the gateway does not route; it worked only on the service's own port | The page falls back to the `/messaging` prefix when the direct path answers 404 |
+| Databases fsync on every commit | Postgres spent 5 to 16 minutes per crash recovery syncing its data directory file by file; OpenMRS's first-run setup applied 23 changesets in 3 h 20 min | Local-only compose settings: Postgres without fsync and with `recovery_init_sync_method=syncfs`, MariaDB without a log flush per commit; 12 seconds a changeset after |
+
+The first defect is the one to remember. Five services, 41 events, every test green, and not one message had ever been understood by the service it was sent to. The guard that now holds it is eleven lines.
+
+**Demo data without OpenMRS.** OpenMRS's first-run setup takes hours on this disk, so `scripts/demo-data.py` fills the stack through the services' own APIs: consents for four patients, a community health promoter for each of five, five referrals in the Community Health Toolkit's `data_record` shape (three with a blood pressure reading), one phone signed in to the app that sends a reading of 176/108 from home, the loop clock ticked so the first contacts go out, Wanjiku's USSD reschedule and Akinyi's SMS reply. Patient references are facility numbers such as `KE-NYR-00412`; no name reaches any service. Run it twice and nothing doubles.
+
+What it produced, read back from the running stack:
+
+| Patient | Loop | Why | Owner | After the first contact |
+| --- | --- | --- | --- | --- |
+| KE-NYR-00412 | red-flag-bp | 182/112 from a CHP referral | Clinician | Kiswahili SMS; she dialled `*384#` and chose Friday 18 December, so the loop is Scheduled and the clinic must confirm |
+| KE-MSA-00351 | red-flag-bp | 190/118 from a CHP referral | Clinician | English SMS, Contacted |
+| KE-KSM-01877 | referral and abnormal-bp | a missed-visit referral, then 176/108 sent from his own phone | Nurse | English SMS, Contacted |
+| KE-KSM-02230 | referral | a community referral for a 16-year-old with no consent on file | CHP | No message (EC-MSG-03); a home-visit task for his CHP instead, and the loop Escalated |
+| KE-NYR-00988 | abnormal-bp | 164/102 from a CHP referral | Nurse | Kiswahili SMS; she replied 1 |
+
+![The facility worklist: five patients sorted by urgency, each loop with its reason, owner, status and escalation time, and the steps so far under each one](.github/readme/04-loops-engine/worklist.png)
+
+![The phone simulator for Wanjiku's number: the welcome message, two sign-in codes and the discreet "your clinic would like to see you" message, all in Kiswahili](.github/readme/06-messaging-sms-ussd/simulator.png)
+
+![The same simulator with the USSD menu open at "choose a day", three dates offered](.github/readme/06-messaging-sms-ussd/simulator-ussd.png)
+
+**The patient app, driven in a browser.** The Expo app exports to the web, so the same screens were run in headless Chromium at 360 by 640 against the live stack, through a small same-origin server (`scripts/serve-app.mjs`) and a dependency-free DevTools driver (`scripts/shots.mjs`) that types, clicks and captures. The journey is Mwangi's: phone number, the six-digit code read from the simulator, a PIN, Today with his open loop, the With your clinic tab, a reading of 182/112 entered on Numbers, the red-flag card with the two Kenyan emergency numbers and "Your clinic has been told", and Privacy.
+
+| | | | |
+| --- | --- | --- | --- |
+| ![Sign in: phone number field and "Send me a code"](.github/readme/09-mobile-app/01-sign-in.png) | ![The six-digit code field and Continue](.github/readme/09-mobile-app/02-code.png) | ![Choose a 4-digit PIN, type it again, Save](.github/readme/09-mobile-app/03-pin.png) | ![Today: "Your clinic would like to see you" with today's date](.github/readme/09-mobile-app/04-today.png) |
+| ![With your clinic: the one open loop](.github/readme/09-mobile-app/05-with-your-clinic.png) | ![Numbers: top number 182, bottom number 112, Save](.github/readme/09-mobile-app/06-readings.png) | ![The red-flag card: "Please get help now", Call 999, Call 112, "Your clinic has been told"](.github/readme/09-mobile-app/07-red-flag.png) | ![Privacy: discreet mode, phones signed in, language, Hide, Sign out and clear this phone](.github/readme/09-mobile-app/08-privacy.png) |
+
+The "Offline" footer on Today is the web export talking: the browser build has no secure store, so the step that saves the sync time fails after the items have arrived. On Android the store exists. The reading of 182/112 opened a second loop for Mwangi at the clinic, source `app:`, within the same second.
+
+Also in this step: `load/sync.js` for `make load` (20 virtual users posting a blood pressure reading a second, p95 under 500 ms, under 1 percent errors); three Maestro journeys in `apps/mobile/.maestro`; at most five sign-in codes an hour per number in `messaging`, with patient-api still answering 202 so a number cannot be probed (EC-MSG-08); tests for EC-APP-05 (a second phone binds as pending until the first confirms it) and EC-APP-08 (an offline reschedule is never shown as booked).
+
+Measured on 17 December 2026, on the laptop:
+
+| What | Number |
+| --- | --- |
+| Six image pulls from GHCR | 50 minutes the first time, about 1 hour the second |
+| One `docker compose up` on that disk | 9 to 40 minutes, the long one when it recreated Postgres |
+| OpenMRS first-run setup, before the MariaDB settings | 23 changesets in 3 h 20 min |
+| OpenMRS first-run setup, after | about 12 changesets a minute, 1,727 applied; the module load that follows was still running when the backend was recreated |
+| Demo data script | 18 seconds, 6 loops, 4 inboxes |
+| Referral posted to loop on the worklist | 8 seconds, through RabbitMQ and both outboxes |
+| App journey, eight screens in headless Chromium | 41 seconds |
+
+![OpenMRS 3 sign-in page served by the local reference application](.github/readme/02-openmrs-local/openmrs-login.png)
+
+Lesson: a green CI and scanned images prove the code, not the system. Messages that no service understands look exactly like messages that were handled. The first full run belongs in the plan as a step of its own, with one test that crosses a service boundary.
+
+</details>
+
 ## Future work
 
 CareLoop Africa closed its first day on 16 December 2026 with these items designed but not built, or built but not yet proven on the running stack:
 
-- **The stack running end to end on the laptop.** The six images were still building when the day ended (a slow disk, five parallel .NET publishes); `make up`, `make seed` and `scripts/e2e.sh` have not yet run against a live OpenMRS, so the worklist, simulator and OpenMRS screenshots are not here yet and the three illustrated video scenes are not yet captures.
+- **The seeded OpenMRS journey.** The stack now runs end to end on the laptop with demo data posted through the services (step 15). `make seed` against a live OpenMRS, which creates the personas in the chart and lets `openmrs-integration` open the viral load, glucose and missed-visit loops by polling, still waits on OpenMRS finishing its first-run setup on this disk; `scripts/e2e.sh` runs after it.
 - **The OpenMRS 3 module built with the O3 tooling** and loaded into the local app shell; today it is type-checked and its logic is tested.
 - **The clickable design prototype and the 200% text check** on a 360 by 640 device, and Maestro journeys for the app.
 - **Helper access and minors** (`EC-APP-06`), and a per-phone rate limit on sign-in.
