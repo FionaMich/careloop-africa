@@ -111,7 +111,7 @@ The personas: **Wanjiku** (Nyeri, 182/112 measured at home by her promoter, basi
 | Country packs | 3 packs, 8 templates each, 16 strings in Kenya and South Africa, 32 in Nigeria (four languages); 40 contract tests each |
 | Message size | One GSM-7 segment for every Kiswahili, English and isiZulu reminder; one UCS-2 segment for every Yoruba, Hausa and Pidgin reminder, tone marks counted |
 | CI | 4 minutes 14 seconds end to end: guards 12 s, patient app tests 34 s, build and test with Testcontainers, six images built and scanned in parallel |
-| Images | Six, built and scanned in CI in parallel and pushed to GHCR from `main`; the gateway image is 185 MB, chiselled, non-root, health probe in the binary |
+| Images | Six, built and scanned in CI in parallel and pushed to GHCR from `main`; chiselled Ubuntu with time zone data and ICU (the `chiseled-extra` base), non-root, no shell, health probe in the binary; gateway 242 MB, services 326 to 345 MB |
 | Secret scan | 5 commits, 1.46 MB, 441 ms, no leaks |
 | Demo video | 10 scenes, 2 minutes 20 seconds of narration, 17.4 MB at 1920 by 1080 |
 | Default timers (Kenya pack, with the guideline cited in the pack) | Red-flag blood pressure: clinician within 1 hour, escalate after 1 day, close by 7 days. Abnormal blood pressure, glucose and high viral load: nurse within 24 hours, escalate to the community after 3 days (7 for viral load), close by 14 days |
