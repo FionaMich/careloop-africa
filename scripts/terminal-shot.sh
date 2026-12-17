@@ -8,8 +8,8 @@ FF=${FFMPEG:-$(ls ../careloop/video/remotion/node_modules/@remotion/compositor-l
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 body=$(sed -e 's/\x1b\[[0-9;]*m//g' -e 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' \
   -e 's#^\(\$ .*\)$#<span class=c>\1</span>#' \
-  -e 's#^\(.*\(succeeded\|Passed\|passed\|PASS\|no leaks found\|healthy\|failed: 0\).*\)$#<span class=g>\1</span>#' \
-  -e 's#^\(.*\(FAIL\|failed: [1-9]\|error\).*\)$#<span class=r>\1</span>#' "$src")
+  -e 's#^\(.*\(succeeded\|Passed\|passed\|PASS\|no leaks found\|(healthy)\|failed: 0\).*\)$#<span class=g>\1</span>#' \
+  -e 's#^\(.*\(FAIL\|failed: [1-9]\|error\|unhealthy\).*\)$#<span class=r>\1</span>#' "$src")
 lines=$(wc -l < "$src"); h=$(( 60 + 22 * (lines + 2) ))
 cat > "$tmp/t.html" <<HTML
 <!doctype html><meta charset=utf-8><style>
