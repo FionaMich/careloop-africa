@@ -22,6 +22,8 @@ x-depends: &depends
 services:
   postgres:
     image: postgres:17
+    # Local only, synthetic data: no fsync, so a laptop disk keeps up; recovery after a crash syncs the data directory in one call.
+    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c recovery_init_sync_method=syncfs
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres_local
@@ -174,7 +176,8 @@ services:
   openmrs-db:
     image: mariadb:10.11.7
     restart: unless-stopped
-    command: "mysqld --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci"
+    # Local only, synthetic data: no fsync per commit, so OpenMRS's first-run setup finishes on a laptop disk.
+    command: "mysqld --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 --innodb-buffer-pool-size=1G"
     environment:
       MYSQL_DATABASE: openmrs
       MYSQL_USER: openmrs
