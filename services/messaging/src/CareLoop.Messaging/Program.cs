@@ -21,6 +21,10 @@ builder.Services.AddSingleton(MarketPack.Current());
 builder.Services.AddDataProtection().SetApplicationName("careloop-messaging").PersistKeysToDbContext<MessagingDb>();
 builder.Services.AddSingleton<Phones>();
 builder.Services.AddScoped<Sender>();
+// Africa's Talking: sandbox host and username by default; nothing is sent until AfricasTalking:ApiKey is set (ADR 0006).
+builder.Services.Configure<AfricasTalkingOptions>(builder.Configuration.GetSection(AfricasTalkingOptions.Section));
+builder.Services.AddHttpClient<AfricasTalkingGateway>(http => http.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHostedService<GatewayDispatcher>();
 
 var app = builder.Build();
 app.MapCareLoopDefaults().MapMessagingApi();

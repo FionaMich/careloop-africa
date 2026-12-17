@@ -53,6 +53,7 @@ public static class MessagingApi
         });
         v1.MapPost("/gateway/inbound", Inbound);
         v1.MapPost("/ussd", Ussd);
+        v1.MapAfricasTalkingCallbacks();
         return v1;
     }
 
@@ -66,6 +67,7 @@ public static class MessagingApi
         var now = clock.GetUtcNow();
         var consent = await db.Consents.SingleOrDefaultAsync(c => c.PatientRef == patientRef, ct);
         var changed = consent is not null && consent.PhoneHash != hash;
+        var isNew = consent is null;
         if (consent is null)
         {
             consent = new Consent { PatientRef = patientRef, PhoneEncrypted = phones.Protect(e164), PhoneHash = hash, Language = pack.LanguageOrDefault(r.Language), Status = ConsentStatus.Given };
@@ -82,8 +84,9 @@ public static class MessagingApi
         consent.DisclosureRecorded = r.DisclosureRecorded;
         consent.BirthYear = r.BirthYear;
         consent.UpdatedAt = now;
-        if (!changed)
+        if (isNew)
         {
+            // Once, when consent is first recorded. Re-sending the same consent must not re-send the welcome (idempotent seed).
             await sender.SendAsync(null, patientRef, "welcome", new Dictionary<string, string>(), ct);
         }
 
@@ -109,7 +112,7 @@ public static class MessagingApi
     }
 
     /// <summary>An SMS from the patient: a stop word withdraws consent at once (EC-MSG-02); digits drive the same menu as USSD.</summary>
-    private static async Task<IResult> Inbound(InboundSms sms, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, Sender sender, TimeProvider clock, CancellationToken ct)
+    internal static async Task<IResult> Inbound(InboundSms sms, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, Sender sender, TimeProvider clock, CancellationToken ct)
     {
         var db = outbox.DbContext;
         var e164 = phones.Normalise(sms.From);
@@ -144,7 +147,7 @@ public static class MessagingApi
     }
 
     /// <summary>Africa's Talking shape: the text is the whole path so far ("2*1*1"). CON continues, END finishes.</summary>
-    private static async Task<IResult> Ussd(UssdRequest r, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, TimeProvider clock, CancellationToken ct)
+    internal static async Task<IResult> Ussd(UssdRequest r, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, TimeProvider clock, CancellationToken ct)
     {
         var db = outbox.DbContext;
         var e164 = phones.Normalise(r.PhoneNumber);

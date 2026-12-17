@@ -17,7 +17,8 @@ public sealed class Sender(MessagingDb db, MarketPack pack, TimeProvider clock, 
     public async Task<ContactAttempted> SendAsync(Guid? loopId, string patientRef, string templateKey, IReadOnlyDictionary<string, string> args, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var consent = await db.Consents.SingleOrDefaultAsync(c => c.PatientRef == patientRef, ct);
+        // A consent added in this unit of work is not in the database yet; look at the tracked rows first so a first-time welcome is not refused.
+        var consent = db.Consents.Local.FirstOrDefault(c => c.PatientRef == patientRef) ?? await db.Consents.SingleOrDefaultAsync(c => c.PatientRef == patientRef, ct);
         var message = new Message { LoopId = loopId, PatientRef = patientRef, TemplateKey = templateKey, Language = consent?.Language ?? pack.DefaultLanguage, Channel = Channel, Status = MessageStatus.Queued, CreatedAt = now };
         db.Messages.Add(message);
 

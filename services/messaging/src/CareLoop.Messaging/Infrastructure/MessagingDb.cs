@@ -29,7 +29,11 @@ public sealed class MessagingDb(DbContextOptions<MessagingDb> options) : CareLoo
             e.HasIndex(m => new { m.PatientRef, m.CreatedAt });
             e.HasIndex(m => m.LoopId);
         });
-        modelBuilder.Entity<GatewayOutbox>(e => e.HasIndex(g => g.PhoneHash));
+        modelBuilder.Entity<GatewayOutbox>(e =>
+        {
+            e.HasIndex(g => g.PhoneHash);
+            e.HasIndex(g => g.ProviderMessageId);
+        });
         modelBuilder.Entity<UssdSession>(e => e.HasKey(s => s.SessionId));
     }
 }

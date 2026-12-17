@@ -51,6 +51,10 @@ public sealed class GatewayOutbox
     public required string Text { get; init; }
     public DateTimeOffset SentAt { get; init; }
     public bool Delivered { get; set; }
+    /// <summary>Set once a real gateway accepted the row; null while the fake gateway holds it. Delivery reports arrive by this id.</summary>
+    public string? ProviderMessageId { get; set; }
+    public string? ProviderStatus { get; set; }
+    public int SendAttempts { get; set; }
 }
 
 /// <summary>A USSD session. Nothing about the loop changes until the final confirmation step (EC-MSG-04).</summary>

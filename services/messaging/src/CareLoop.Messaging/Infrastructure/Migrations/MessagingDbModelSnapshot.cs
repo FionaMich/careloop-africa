@@ -92,6 +92,18 @@ namespace CareLoop.Messaging.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("phone_hash");
 
+                    b.Property<string>("ProviderMessageId")
+                        .HasColumnType("text")
+                        .HasColumnName("provider_message_id");
+
+                    b.Property<string>("ProviderStatus")
+                        .HasColumnType("text")
+                        .HasColumnName("provider_status");
+
+                    b.Property<int>("SendAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("send_attempts");
+
                     b.Property<DateTimeOffset>("SentAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("sent_at");
@@ -106,6 +118,9 @@ namespace CareLoop.Messaging.Infrastructure.Migrations
 
                     b.HasIndex("PhoneHash")
                         .HasDatabaseName("ix_gateway_phone_hash");
+
+                    b.HasIndex("ProviderMessageId")
+                        .HasDatabaseName("ix_gateway_provider_message_id");
 
                     b.ToTable("gateway", (string)null);
                 });

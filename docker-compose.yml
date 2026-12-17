@@ -120,6 +120,12 @@ services:
       ConnectionStrings__Database: Host=postgres;Database=messaging;Username=messaging_app_rw;Password=messaging_app_local
       ConnectionStrings__Migrations: Host=postgres;Database=messaging;Username=messaging_migrator;Password=messaging_migrator_local
       Simulator__Enabled: "true"
+      # Africa's Talking, sandbox by default. Empty key: nothing leaves the laptop and the simulator above is the phone (ADR 0006).
+      AfricasTalking__Username: ${AFRICASTALKING_USERNAME:-sandbox}
+      AfricasTalking__BaseUrl: ${AFRICASTALKING_BASE_URL:-https://api.sandbox.africastalking.com}
+      AfricasTalking__ApiKey: ${AFRICASTALKING_API_KEY:-}
+      AfricasTalking__From: ${AFRICASTALKING_FROM:-}
+      AfricasTalking__CallbackToken: ${AFRICASTALKING_CALLBACK_TOKEN:-}
     ports: ["127.0.0.1:8093:8080"]
     depends_on: *depends
 
