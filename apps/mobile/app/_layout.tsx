@@ -1,9 +1,10 @@
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, View } from 'react-native';
 import { AppProvider, useApp } from '../src/app-state';
-import { c } from '../src/theme';
+import { c, FONT_FILES } from '../src/theme';
 
 function LockOnBackground() {
   const { lock } = useApp();
@@ -13,10 +14,12 @@ function LockOnBackground() {
 }
 
 export default function RootLayout() {
+  const [fontsReady] = useFonts(FONT_FILES);
+  if (!fontsReady) return <View style={{ flex: 1, backgroundColor: c.ink }} />; // the hero's colour, so nothing flashes
   return (
     <AppProvider>
       <LockOnBackground />
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.paper } }} />
     </AppProvider>
   );

@@ -7,8 +7,35 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "android": { "package": "africa.careloop.dailynotes", "blockedPermissions": ["android.permission.READ_CONTACTS"] },
-    "web": { "bundler": "metro", "output": "static" },
-    "plugins": ["expo-router", ["expo-sqlite", { "useSQLCipher": true }], "expo-secure-store"]
+    "android": {
+      "package": "africa.careloop.dailynotes",
+      "blockedPermissions": [
+        "android.permission.READ_CONTACTS"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/NotoSans-Regular.ttf",
+            "./assets/fonts/NotoSans-Bold.ttf",
+            "./assets/fonts/NotoSerifDisplay-Bold.ttf"
+          ]
+        }
+      ]
+    ]
   }
 }

@@ -17,7 +17,7 @@ export interface Store {
   wipe(): Promise<void>;
 }
 
-export const KEYS = { token: 'dn.token', lock: 'dn.lock', lang: 'dn.lang', since: 'dn.since', emergency: 'dn.emergency', market: 'dn.market' } as const;
+export const KEYS = { token: 'dn.token', lock: 'dn.lock', lang: 'dn.lang', since: 'dn.since', emergency: 'dn.emergency', market: 'dn.market', readings: 'dn.readings', done: 'dn.done' } as const;
 
 export function memoryStore(): Store {
   const secrets = new Map<string, string>();

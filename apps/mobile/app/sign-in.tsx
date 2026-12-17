@@ -1,8 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 import { api } from '../src/api';
 import { useApp } from '../src/app-state';
-import { Body, Button, Card, Field, Screen } from '../src/ui';
+import { s } from '../src/theme';
+import { Body, Button, Card, Field, Icon, Pill, Row, Screen, Small } from '../src/ui';
 
 /** Sign in by SMS code. The number goes to the server once and is not kept on the phone. */
 export default function SignIn() {
@@ -24,19 +26,30 @@ export default function SignIn() {
   }
 
   return (
-    <Screen title={t.appName}>
+    <Screen eyebrow={t.synthetic} title={t.appName} subtitle={t.appTagline} right={<Pill tone="onInk" icon="lock">{t.discreetTitle}</Pill>}>
       <Card>
-        <Body>{t.signInTitle}</Body>
-        <Field label={t.phone} keyboardType="phone-pad" value={phone} onChangeText={setPhone} autoComplete="tel" />
-        {!sent ? <Button label={t.sendCode} onPress={send} disabled={phone.trim().length < 9} /> : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: s.sm }}><Icon name="phone" /><Body bold>{t.signInTitle}</Body></View>
+        {!sent ? (
           <>
-            <Field label={t.code} keyboardType="number-pad" value={code} onChangeText={setCode} maxLength={6} />
-            <Button label={t.verify} onPress={verify} disabled={code.trim().length !== 6} />
+            <Field label={t.phone} hint={t.numberHint} keyboardType="phone-pad" value={phone} onChangeText={setPhone} autoComplete="tel" placeholder="07..." />
+            <Button label={t.sendCode} icon="sms" onPress={send} disabled={phone.trim().length < 9} />
+          </>
+        ) : (
+          <>
+            <Pill tone="ok" icon="check">{t.codeSent}</Pill>
+            <Field label={t.code} keyboardType="number-pad" value={code} onChangeText={setCode} maxLength={6} big placeholder="••••••" />
+            <Button label={t.verify} icon="arrow" onPress={verify} disabled={code.trim().length !== 6} />
+            <Button label={t.changeNumber} tone="ghost" compact onPress={() => { setSent(false); setCode(''); }} />
           </>
         )}
-        {error ? <Body muted>{error}</Body> : null}
+        {error ? <Small tone="urgent">{error}</Small> : null}
       </Card>
-      <Button label={lang === 'en' ? 'Kiswahili' : 'English'} tone="quiet" onPress={() => setLang(lang === 'en' ? 'sw' : 'en')} />
+      <Card>
+        <Row icon="globe" title={t.language} sub={lang === 'en' ? 'English' : 'Kiswahili'} right={<Button label={lang === 'en' ? 'Kiswahili' : 'English'} tone="quiet" compact onPress={() => setLang(lang === 'en' ? 'sw' : 'en')} />} last />
+      </Card>
+      <Card tone="clayTint">
+        <Row icon="shield" title={t.discreetTitle} sub={t.discreetModeOn} tone="clay" last />
+      </Card>
     </Screen>
   );
 }
