@@ -37,6 +37,15 @@ public sealed record MarketPack
     public required IReadOnlyList<string> DenyList { get; init; }
     public required bool TemplatesReviewedBySpeaker { get; init; }
 
+    /// <summary>The spoken greeting before a clinic call is connected, and the text-to-speech voice per language (Africa's Talking Say).</summary>
+    public VoiceSettings? Voice { get; init; }
+
+    /// <summary>Airtime and data a clinic may send as thanks, in the market's currency and inside the provider's per-country limits.</summary>
+    public RewardRules? Rewards { get; init; }
+
+    /// <summary>The amount as Africa's Talking writes it: currency code, a space, two decimals.</summary>
+    public string Money(decimal amount) => $"{Rewards?.Currency ?? "USD"} {amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}";
+
     public TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(TimeZone);
 
     public string LanguageOrDefault(string? requested) =>
@@ -165,6 +174,10 @@ public sealed record PhoneRules(string CountryCode, string TrunkPrefix, int Nati
 }
 
 /// <summary>Hours to the first contact attempt, days before escalation to the next owner, days to close with evidence or be counted as lost.</summary>
+public sealed record VoiceSettings(IReadOnlyDictionary<string, string> Greeting, IReadOnlyDictionary<string, string> Voices);
+
+public sealed record RewardRules(string Currency, decimal Airtime, decimal AirtimeMin, decimal AirtimeMax, decimal AirtimeDailyCap, int DataMb, string DataValidity);
+
 public sealed record LoopTimer(int FirstContactHours, int EscalateDays, int CloseDays, string FirstOwner, string EscalateTo, string Source);
 
 public sealed record Thresholds(BloodPressure BloodPressure, Glucose Glucose, ViralLoad ViralLoad);

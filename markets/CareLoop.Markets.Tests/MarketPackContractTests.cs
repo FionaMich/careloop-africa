@@ -59,7 +59,7 @@ public sealed class MarketPackContractTests
     public void Every_template_exists_in_every_language_of_the_pack_and_renders(string code)
     {
         var pack = Pack(code);
-        var args = new Dictionary<string, string> { ["ussd"] = pack.UssdCode, ["day"] = "Thursday", ["code"] = "123456", ["d1"] = "Mon", ["d2"] = "Tue", ["d3"] = "Wed" };
+        var args = new Dictionary<string, string> { ["ussd"] = pack.UssdCode, ["day"] = "Thursday", ["code"] = "123456", ["d1"] = "Mon", ["d2"] = "Tue", ["d3"] = "Wed", ["amount"] = "KES 50.00" };
         foreach (var (key, byLanguage) in pack.Templates)
         {
             Assert.Equal(pack.Languages.Order(), byLanguage.Keys.Order());
@@ -236,5 +236,23 @@ public sealed class MarketPackContractTests
         }
 
         throw new DirectoryNotFoundException("repository root");
+    }
+
+    [Theory, Trait("Category", "EdgeCase")]
+    [MemberData(nameof(EveryPack))]
+    public void EC_MSG_012_the_call_greeting_and_the_reward_rules_exist_for_every_language_and_stay_inside_the_provider_limits(string code)
+    {
+        var pack = Pack(code);
+        Assert.NotNull(pack.Voice);
+        Assert.NotNull(pack.Rewards);
+        Assert.Equal(pack.Languages.Order(), pack.Voice!.Greeting.Keys.Order());
+        Assert.Equal(pack.Languages.Order(), pack.Voice.Voices.Keys.Order());
+        Assert.All(pack.Voice.Greeting.Values, g => Assert.Null(pack.RevealingWord(g)));
+        var r = pack.Rewards!;
+        Assert.Matches("^[A-Z]{3}$", r.Currency);
+        Assert.InRange(r.Airtime, r.AirtimeMin, r.AirtimeMax);
+        Assert.True(r.AirtimeDailyCap >= r.Airtime, "the daily cap must allow at least one thank-you");
+        Assert.Contains(r.DataValidity, new[] { "Day", "Week", "BiWeek", "Month", "Quarterly" });
+        Assert.Equal($"{r.Currency} 50.00", pack.Money(50));
     }
 }

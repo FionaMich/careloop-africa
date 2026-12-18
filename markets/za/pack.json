@@ -1,5 +1,5 @@
 {
-  "$comment": "South Africa pack. isiZulu templates drafted by the build agent; a speaker must review them before any real send. POPIA section 26 treats health information as special personal information; section 32 allows processing by medical professionals and institutions for proper treatment and care. isiXhosa, Afrikaans, Sesotho strings were drafted by the build agent on 18 December 2026 and are unreviewed by a speaker; a wrong word here is a privacy risk, so review comes before any real send.",
+  "$comment": "South Africa pack. isiZulu templates drafted by the build agent; a speaker must review them before any real send. POPIA section 26 treats health information as special personal information; section 32 allows processing by medical professionals and institutions for proper treatment and care. isiXhosa, Afrikaans, Sesotho strings were drafted by the build agent on 18 December 2026 and are unreviewed by a speaker; a wrong word here is a privacy risk, so review comes before any real send. Africa's Talking templates (campaigns, rewards, approval code, missed call, chat receipt) and the call greeting added 18 Dec 2026 by the build agent, unreviewed. Airtime limits from Africa's Talking's published per-country value limits.",
   "code": "za",
   "country": "South Africa",
   "timeZone": "Africa/Johannesburg",
@@ -190,6 +190,55 @@
       "xh": "Unohlaziyo.",
       "af": "Jy het 'n opdatering.",
       "st": "O na le ntjhafatso."
+    },
+    "campaign-health-day": {
+      "zu": "Umtholampilo wakho unosuku lokuhlolwa kwempilo mahhala ngo-{day}. Wonke umuntu wamukelekile. Phendula uthi YEKA ukuyeka le milayezo.",
+      "en": "Your clinic has a free health check day on {day}. Everyone is welcome. Reply STOP to stop these messages.",
+      "xh": "Ikliniki yakho inosuku lokuhlolwa kwempilo simahla ngo-{day}. Wonke umntu wamkelekile. Phendula uthi YEKA ukuyeka le miyalezo.",
+      "af": "Jou kliniek het 'n gratis gesondheidstoetsdag op {day}. Almal is welkom. Antwoord STOP om hierdie boodskappe te stop.",
+      "st": "Tleliniki ya hao e na le letsatsi la tlhahlobo ya bophelo mahala ka {day}. Bohle ba amohelehile. Araba ka EMISA ho emisa melaetsa ena."
+    },
+    "campaign-late-hours": {
+      "zu": "Umtholampilo wakho uvulekile kuze kube ngu-7 ntambama ngo-{day}. Phendula uthi YEKA ukuyeka le milayezo.",
+      "en": "Your clinic is open until 7pm on {day}. Reply STOP to stop these messages.",
+      "xh": "Ikliniki yakho ivuliwe de kube ngu-7 ngokuhlwa ngo-{day}. Phendula uthi YEKA ukuyeka le miyalezo.",
+      "af": "Jou kliniek is op {day} oop tot 19:00. Antwoord STOP om hierdie boodskappe te stop.",
+      "st": "Tleliniki ya hao e bulehile ho fihlela ka 7 mantsiboya ka {day}. Araba ka EMISA ho emisa melaetsa ena."
+    },
+    "reward-airtime": {
+      "zu": "Siyabonga ngokuxhumana nomtholampilo wakho. I-airtime ka-{amount} ithunyelwe kule foni.",
+      "en": "Thank you for keeping in touch with your clinic. {amount} of airtime has been sent to this phone.",
+      "xh": "Enkosi ngokunxibelelana nekliniki yakho. I-airtime ka-{amount} ithunyelwe kule fowuni.",
+      "af": "Dankie dat jy met jou kliniek in kontak bly. {amount} lugtyd is na hierdie foon gestuur.",
+      "st": "Re a leboha ha o ntse o buisana le tleliniki ya hao. Airtime ya {amount} e rometswe founeng ena."
+    },
+    "reward-data": {
+      "zu": "Siyabonga ngokuxhumana nomtholampilo wakho. Idatha engu-{amount} ithunyelwe kule foni.",
+      "en": "Thank you for keeping in touch with your clinic. {amount} of data has been sent to this phone.",
+      "xh": "Enkosi ngokunxibelelana nekliniki yakho. Idatha eyi-{amount} ithunyelwe kule fowuni.",
+      "af": "Dankie dat jy met jou kliniek in kontak bly. {amount} data is na hierdie foon gestuur.",
+      "st": "Re a leboha ha o ntse o buisana le tleliniki ya hao. Data ya {amount} e rometswe founeng ena."
+    },
+    "approval-code": {
+      "zu": "Ikhodi yakho yokugunyaza ye-CareLoop ngu-{code}. Iphelelwa emizuzwini emi-5. Ungayabelani nomuntu.",
+      "en": "Your CareLoop approval code is {code}. It expires in 5 minutes. Do not share it.",
+      "xh": "Ikhowudi yakho yokugunyazisa ye-CareLoop ngu-{code}. Iphelelwa kwimizuzu emi-5. Musa ukwabelana ngayo.",
+      "af": "Jou CareLoop-goedkeuringskode is {code}. Dit verval oor 5 minute. Moenie dit deel nie.",
+      "st": "Khoutu ya hao ya tumello ya CareLoop ke {code}. E fela ka metsotso e 5. O se ke wa e arolelana."
+    },
+    "call-missed": {
+      "zu": "Umtholampilo wakho uzame ukukushayela. Shayela u-{ussd} bese ukhetha u-3 ukucela olunye ucingo.",
+      "en": "Your clinic tried to call you. Dial {ussd} and choose 3 to ask for another call.",
+      "xh": "Ikliniki yakho izame ukukufowunela. Cofa u-{ussd} uze ukhethe u-3 ukucela omnye umnxeba.",
+      "af": "Jou kliniek het probeer om jou te bel. Skakel {ussd} en kies 3 om vir nog 'n oproep te vra.",
+      "st": "Tleliniki ya hao e lekile ho o letsetsa. Letsa {ussd} ebe o kgetha 3 ho kopa mohala o mong."
+    },
+    "chat-received": {
+      "zu": "Siyabonga. Umtholampilo wakho uwutholile umlayezo wakho futhi uzophendula maduze.",
+      "en": "Thank you. Your clinic has your message and will reply soon.",
+      "xh": "Enkosi. Ikliniki yakho iwufumene umyalezo wakho kwaye iza kuphendula kungekudala.",
+      "af": "Dankie. Jou kliniek het jou boodskap ontvang en sal binnekort antwoord.",
+      "st": "Re a leboha. Tleliniki ya hao e fumane molaetsa wa hao mme e tla araba haufinyane."
     }
   },
   "ussd": {
@@ -291,5 +340,30 @@
     "lefuba",
     "sephetho"
   ],
+  "voice": {
+    "greeting": {
+      "zu": "Hello. This is a call from your clinic. Please hold while we connect you.",
+      "en": "Hello. This is a call from your clinic. Please hold while we connect you.",
+      "xh": "Hello. This is a call from your clinic. Please hold while we connect you.",
+      "af": "Hallo. Dit is 'n oproep van jou kliniek. Wag asseblief terwyl ons jou deursit.",
+      "st": "Hello. This is a call from your clinic. Please hold while we connect you."
+    },
+    "voices": {
+      "zu": "en-US-Standard-C",
+      "en": "en-US-Standard-C",
+      "xh": "en-US-Standard-C",
+      "af": "af-ZA-Standard-A",
+      "st": "en-US-Standard-C"
+    }
+  },
+  "rewards": {
+    "currency": "ZAR",
+    "airtime": 10,
+    "airtimeMin": 5,
+    "airtimeMax": 1000,
+    "airtimeDailyCap": 500,
+    "dataMb": 50,
+    "dataValidity": "Day"
+  },
   "templatesReviewedBySpeaker": false
 }

@@ -1,5 +1,5 @@
 {
-  "$comment": "Kenya pack. Timers and thresholds cite their source; items marked R-xx are assumptions until docs/research/sources.md closes them. Kiswahili templates drafted by the build agent and must be reviewed by a speaker before any real send (templatesReviewedBySpeaker).",
+  "$comment": "Kenya pack. Timers and thresholds cite their source; items marked R-xx are assumptions until docs/research/sources.md closes them. Kiswahili templates drafted by the build agent and must be reviewed by a speaker before any real send (templatesReviewedBySpeaker). Africa's Talking templates (campaigns, rewards, approval code, missed call, chat receipt) and the call greeting added 18 Dec 2026 by the build agent, unreviewed. Airtime limits from Africa's Talking's published per-country value limits.",
   "code": "ke",
   "country": "Kenya",
   "timeZone": "Africa/Nairobi",
@@ -158,6 +158,34 @@
     "push-update": {
       "sw": "Una taarifa mpya.",
       "en": "You have an update."
+    },
+    "campaign-health-day": {
+      "sw": "Kliniki yako ina siku ya uchunguzi wa afya bila malipo tarehe {day}. Wote mnakaribishwa. Jibu SIMAMA kusitisha ujumbe huu.",
+      "en": "Your clinic has a free health check day on {day}. Everyone is welcome. Reply STOP to stop these messages."
+    },
+    "campaign-late-hours": {
+      "sw": "Kliniki yako itakuwa wazi hadi saa moja jioni tarehe {day}. Jibu SIMAMA kusitisha ujumbe huu.",
+      "en": "Your clinic is open until 7pm on {day}. Reply STOP to stop these messages."
+    },
+    "reward-airtime": {
+      "sw": "Asante kwa kuwasiliana na kliniki yako. Muda wa maongezi wa {amount} umetumwa kwa simu hii.",
+      "en": "Thank you for keeping in touch with your clinic. {amount} of airtime has been sent to this phone."
+    },
+    "reward-data": {
+      "sw": "Asante kwa kuwasiliana na kliniki yako. Data ya {amount} imetumwa kwa simu hii.",
+      "en": "Thank you for keeping in touch with your clinic. {amount} of data has been sent to this phone."
+    },
+    "approval-code": {
+      "sw": "Nambari yako ya idhini ya CareLoop ni {code}. Inaisha baada ya dakika 5. Usiishiriki.",
+      "en": "Your CareLoop approval code is {code}. It expires in 5 minutes. Do not share it."
+    },
+    "call-missed": {
+      "sw": "Kliniki yako ilijaribu kukupigia simu. Piga {ussd} na uchague 3 kuomba simu nyingine.",
+      "en": "Your clinic tried to call you. Dial {ussd} and choose 3 to ask for another call."
+    },
+    "chat-received": {
+      "sw": "Asante. Kliniki yako imepokea ujumbe wako na itajibu hivi karibuni.",
+      "en": "Thank you. Your clinic has your message and will reply soon."
     }
   },
   "ussd": {
@@ -227,5 +255,24 @@
     "PrEP",
     "tiba"
   ],
+  "voice": {
+    "greeting": {
+      "sw": "Habari. Hii ni simu kutoka kliniki yako. Tafadhali subiri tukuunganishe.",
+      "en": "Hello. This is a call from your clinic. Please hold while we connect you."
+    },
+    "voices": {
+      "sw": "swahili",
+      "en": "en-US-Standard-C"
+    }
+  },
+  "rewards": {
+    "currency": "KES",
+    "airtime": 50,
+    "airtimeMin": 5,
+    "airtimeMax": 10000,
+    "airtimeDailyCap": 2000,
+    "dataMb": 50,
+    "dataValidity": "Day"
+  },
   "templatesReviewedBySpeaker": false
 }

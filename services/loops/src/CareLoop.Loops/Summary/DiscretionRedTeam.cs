@@ -37,7 +37,7 @@ public static class DiscretionRedTeam
 
     public static readonly IReadOnlyDictionary<string, string> PlaceholderValues = new Dictionary<string, string>
     {
-        ["day"] = "Tuesday", ["code"] = "482913", ["ussd"] = "*384*23#", ["clinic"] = "the clinic", ["name"] = "there", ["time"] = "10:00", ["number"] = "0800 000 000",
+        ["day"] = "Tuesday", ["code"] = "482913", ["ussd"] = "*384*23#", ["clinic"] = "the clinic", ["name"] = "there", ["time"] = "10:00", ["number"] = "0800 000 000", ["amount"] = "50.00",
     };
 
     public sealed record Read(

@@ -1,5 +1,5 @@
 {
-  "$comment": "Nigeria pack. Languages per R-10: English, Hausa, Yoruba and Nigerian Pidgin (Igbo is a known gap). Yoruba keeps its dots and tone marks; a speaker must review every template before a real send. Nigeria Data Protection Act 2023 section 30 treats health data as sensitive personal data and needs consent or another listed basis; Part VIII restricts cross-border transfer. Igbo strings were drafted by the build agent on 18 December 2026 and are unreviewed by a speaker; a wrong word here is a privacy risk, so review comes before any real send.",
+  "$comment": "Nigeria pack. Languages per R-10: English, Hausa, Yoruba and Nigerian Pidgin (Igbo is a known gap). Yoruba keeps its dots and tone marks; a speaker must review every template before a real send. Nigeria Data Protection Act 2023 section 30 treats health data as sensitive personal data and needs consent or another listed basis; Part VIII restricts cross-border transfer. Igbo strings were drafted by the build agent on 18 December 2026 and are unreviewed by a speaker; a wrong word here is a privacy risk, so review comes before any real send. Africa's Talking templates (campaigns, rewards, approval code, missed call, chat receipt) and the call greeting added 18 Dec 2026 by the build agent, unreviewed. Airtime limits from Africa's Talking's published per-country value limits.",
   "code": "ng",
   "country": "Nigeria",
   "timeZone": "Africa/Lagos",
@@ -189,6 +189,55 @@
       "yo": "O ní ìmúdójúìwọ̀n kan.",
       "pcm": "You get update.",
       "ig": "Ị nwere mmelite."
+    },
+    "campaign-health-day": {
+      "en": "Your clinic has a free health check day on {day}. Everyone is welcome. Reply STOP to stop these messages.",
+      "ha": "Asibitinku zai yi ranar duba lafiya kyauta a ranar {day}. Kowa yana maraba. Ku amsa TSAYA don dakatar da waɗannan saƙonni.",
+      "yo": "Ilé ìwòsàn rẹ ní ọjọ́ àyẹ̀wò ìlera ọ̀fẹ́ ní {day}. Gbogbo ènìyàn ni a kí káàbọ̀. Dá DÚRÓ padà láti dá àwọn ìfiránṣẹ́ wọ̀nyí dúró.",
+      "pcm": "Your clinic go do free health check day for {day}. Everybody welcome. Reply STOP to stop these messages.",
+      "ig": "Ụlọọgwụ gị nwere ụbọchị nlele ahụike n'efu na {day}. Onye ọ bụla nabatara. Zaa KWỤSỊ ka ozi ndị a kwụsị."
+    },
+    "campaign-late-hours": {
+      "en": "Your clinic is open until 7pm on {day}. Reply STOP to stop these messages.",
+      "ha": "Asibitinku zai kasance a buɗe har ƙarfe 7 na yamma a ranar {day}. Ku amsa TSAYA don dakatar da waɗannan saƙonni.",
+      "yo": "Ilé ìwòsàn rẹ yóò ṣí títí di aago méje alẹ́ ní {day}. Dá DÚRÓ padà láti dá àwọn ìfiránṣẹ́ wọ̀nyí dúró.",
+      "pcm": "Your clinic go open till 7pm for {day}. Reply STOP to stop these messages.",
+      "ig": "Ụlọọgwụ gị ga-emeghe ruo elekere asaa n'abalị na {day}. Zaa KWỤSỊ ka ozi ndị a kwụsị."
+    },
+    "reward-airtime": {
+      "en": "Thank you for keeping in touch with your clinic. {amount} of airtime has been sent to this phone.",
+      "ha": "Na gode da kuke ci gaba da tuntuɓar asibitinku. An aika katin waya na {amount} zuwa wannan wayar.",
+      "yo": "O ṣeun fún bí o ṣe ń bá ilé ìwòsàn rẹ sọ̀rọ̀. A ti fi káàdì ìpè {amount} ránṣẹ́ sí fóònù yìí.",
+      "pcm": "Thank you say you dey keep in touch with your clinic. We don send {amount} airtime to this phone.",
+      "ig": "Daalụ maka ijikọ aka na ụlọọgwụ gị. E zitere oge ekwentị {amount} na ekwentị a."
+    },
+    "reward-data": {
+      "en": "Thank you for keeping in touch with your clinic. {amount} of data has been sent to this phone.",
+      "ha": "Na gode da kuke ci gaba da tuntuɓar asibitinku. An aika data ta {amount} zuwa wannan wayar.",
+      "yo": "O ṣeun fún bí o ṣe ń bá ilé ìwòsàn rẹ sọ̀rọ̀. A ti fi dátà {amount} ránṣẹ́ sí fóònù yìí.",
+      "pcm": "Thank you say you dey keep in touch with your clinic. We don send {amount} data to this phone.",
+      "ig": "Daalụ maka ijikọ aka na ụlọọgwụ gị. E zitere data {amount} na ekwentị a."
+    },
+    "approval-code": {
+      "en": "Your CareLoop approval code is {code}. It expires in 5 minutes. Do not share it.",
+      "ha": "Lambar amincewarku ta CareLoop ita ce {code}. Za ta ƙare cikin minti 5. Kada ku raba ta.",
+      "yo": "Kóòdù ìfọwọ́sí CareLoop rẹ ni {code}. Yóò parí ní ìṣẹ́jú 5. Má ṣe pín in.",
+      "pcm": "Your CareLoop approval code na {code}. E go expire for 5 minutes. No share am.",
+      "ig": "Koodu nkwado CareLoop gị bụ {code}. Ọ ga-agwụ na nkeji 5. Ekesala ya."
+    },
+    "call-missed": {
+      "en": "Your clinic tried to call you. Dial {ussd} and choose 3 to ask for another call.",
+      "ha": "Asibitinku ya yi ƙoƙarin kiran ku. Ku buga {ussd} ku zaɓi 3 don neman wani kira.",
+      "yo": "Ilé ìwòsàn rẹ gbìyànjú láti pè ọ́. Tẹ {ussd} kí o sì yan 3 láti béèrè ìpè mìíràn.",
+      "pcm": "Your clinic try call you. Dial {ussd} and choose 3 to ask for another call.",
+      "ig": "Ụlọọgwụ gị nwara ịkpọ gị. Pịa {ussd} ma họrọ 3 ịrịọ oku ọzọ."
+    },
+    "chat-received": {
+      "en": "Thank you. Your clinic has your message and will reply soon.",
+      "ha": "Na gode. Asibitinku ya karɓi saƙonku kuma zai amsa nan ba da daɗewa ba.",
+      "yo": "O ṣeun. Ilé ìwòsàn rẹ ti gba ìfiránṣẹ́ rẹ, wọn yóò sì fèsì láìpẹ́.",
+      "pcm": "Thank you. Your clinic don get your message and dem go reply soon.",
+      "ig": "Daalụ. Ụlọọgwụ gị enwetala ozi gị ma ga-aza n'oge na-adịghị anya."
     }
   },
   "ussd": {
@@ -283,5 +332,30 @@
     "ụkwara nta",
     "nsonaazụ"
   ],
+  "voice": {
+    "greeting": {
+      "en": "Hello. This is a call from your clinic. Please hold while we connect you.",
+      "ha": "Hello. This is a call from your clinic. Please hold while we connect you.",
+      "yo": "Hello. This is a call from your clinic. Please hold while we connect you.",
+      "pcm": "Hello. This is a call from your clinic. Please hold while we connect you.",
+      "ig": "Hello. This is a call from your clinic. Please hold while we connect you."
+    },
+    "voices": {
+      "en": "en-US-Standard-C",
+      "ha": "en-US-Standard-C",
+      "yo": "en-US-Standard-C",
+      "pcm": "en-US-Standard-C",
+      "ig": "en-US-Standard-C"
+    }
+  },
+  "rewards": {
+    "currency": "NGN",
+    "airtime": 200,
+    "airtimeMin": 50,
+    "airtimeMax": 20000,
+    "airtimeDailyCap": 10000,
+    "dataMb": 50,
+    "dataValidity": "Day"
+  },
   "templatesReviewedBySpeaker": false
 }
