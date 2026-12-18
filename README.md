@@ -36,6 +36,8 @@ Five silent GIFs, each a real recording of the running stack on 17 December 2026
 | Community Health Toolkit (CHT) | The open-source platform behind Kenya's national eCHIS, used by community health promoters on their own phones | A fake CHT that follows the documented OpenMRS integration shape: a referral arrives as a CHT `data_record`, a follow-up task goes back as a task document, with a cap of eight tasks per promoter per day | The promoter stays in the app the Ministry gave them; the loop reaches them without a new app |
 | SMS and USSD | The channels every phone in the three countries has, including feature phones with no data | A fake gateway with a web phone simulator, approved templates in Kiswahili, English, isiZulu, Hausa, Yoruba and Nigerian Pidgin, consent and opt-out per channel, a USSD menu (next visit, choose a day, call me back), delivery receipts | A smartphone app alone would miss most of the patients who drop out of care |
 | Anthropic (Claude API) | Hosted Claude models | One summarising call behind a guard, with a call card, `inference_geo: "us"`, synthetic data only, logged to `ai_events` | One provider for laptop and demo; the residency consequence is written down in ADR 0003 instead of hidden |
+| Qdrant | An open-source vector database, run in Docker Compose | One collection per market of the country's guideline passages, embedded at start-up; the loop summary retrieves the passage behind each loop and cites it | The summary should quote the rule that fired, not paraphrase it from memory; a vector store makes that retrieval, and the citation that follows, checkable |
+| Voyage AI (optional) | Hosted text embeddings | `voyage-3.5` replaces the local hashed embedder when a key is set; the default needs no key and no network | The local embedder is enough for eight passages a market and keeps `make up` offline; the vendor is a switch, not a dependency |
 | Expo (React Native) | Build toolchain for React Native | The patient app "Daily Notes": a discreet name and icon, PIN lock, SQLCipher store with the key in the Android Keystore, offline outbox, Today, Readings with a red-flag path, Visits, Loops, Privacy | One Android codebase for phones with 2 GB of memory and a 360 by 640 screen |
 | GitHub | Source control, Actions, releases | The repository, CI (secret scan and forbidden-files guard, build and test with the edge-case table, patient app tests, six container images built and scanned by Trivy), the demo release with its video | A pushed commit is the only way anything reaches CI or a release |
 | Docker | Containers | Every service as a multi-stage, chiselled, non-root image with a health probe; Compose runs OpenMRS 3 and the whole product on a laptop; Testcontainers starts real PostgreSQL and RabbitMQ for the integration tests | The same image runs in tests, locally and on a cluster |
@@ -64,6 +66,8 @@ Drawn from what runs in `docker-compose.yml`, not from the plan. Events carry id
 | Choice | Why |
 | --- | --- |
 | OpenMRS 3 rather than OpenEMR | OpenMRS is what the three countries already run in HIV care; the search for African OpenEMR deployments found none (ADR 0001). The FHIR2 module gives a standard R4 surface; its database is never a dependency. |
+| A local hashed embedder before a vendor | Retrieval over eight passages a market does not need a hosted model to pick the right one; a deterministic bag of hashed words (1024 slots, stop words removed) ranks the right passage first for every seeded loop and survives a restart. Voyage is one environment variable away when the corpus grows. |
+| Qdrant over its REST API, no client package | Three endpoints (create collection, upsert, search) are the whole surface used; a stable UUID per passage makes every re-index an update (EC-AI-04). |
 | Session sign-in to OpenMRS rather than SMART on FHIR | The SMART-on-FHIR module for OpenMRS 3 is not maintained to a level a product can depend on; the REST session with a dedicated read-only user is (ADR 0005, research item R-02). |
 | .NET 10 minimal APIs, EF Core, Npgsql | Each service reads in one sitting; one migrator login and one application login per database, and the application login cannot change the schema. |
 | One PostgreSQL database per service | Ownership, not hardware: a service cannot read another's tables, so boundaries hold under deadline pressure. One server, five databases. |
@@ -550,6 +554,25 @@ Fiona compared the worklist to the Northgate Dental and careloop screens and cal
 | ![The redesigned phone simulator: the basic phone on the left with Kiswahili messages, the number card and the proof card on the right](.github/readme/06-messaging-sms-ussd/simulator.png) | ![The simulator with the USSD dialog open at choose a day, three dates offered](.github/readme/06-messaging-sms-ussd/simulator-ussd.png) |
 
 The pages are still server-rendered HTML from `WorklistPage.cs` and `Simulator.cs`, with no framework and no build step, which is why the pass was one file each. Loops and messaging test suites pass unchanged, because the hooks the tests look for (`data-f`, `aria-pressed`, the card attributes, the simulator ids) were kept on purpose.
+
+</details>
+
+<details>
+<summary><strong>21. Retrieval: embeddings and Qdrant behind the loop summary</strong>: the summary cites the guideline passage that explains each loop</summary>
+
+Fiona asked for retrieval with Qdrant and documented embeddings, as in her other projects. The honest version here is small: there are eight guideline passages a market, and the thing worth retrieving is the rule that made a loop open, so the clinician reads why, with its source, next to the flag.
+
+**What is embedded.** `markets/<code>/guidelines.md` holds one passage per heading: blood pressure above target, severe blood pressure, impossible reading, glucose, high viral load, missed visit, missed refill, community referral. Each paraphrases the thresholds already in that market's `pack.json` and names its source; the file says it is a paraphrase for the demo, not the guideline text. At start-up the loops service embeds every passage and upserts it into Qdrant, collection `guidelines-<market>`, cosine distance, the passage as payload. The point id is a UUID derived from the market and the slug, so a restart updates eight points rather than adding eight more.
+
+**What is retrieved.** For each open loop the retriever embeds the loop's type, reason code and value only (`red flag blood pressure severe 182/112`), takes the nearest passage above a score floor, and hands the passages to the summary prompt as `[G1]`, `[G2]`. The guard that already drops any sentence without exactly one loop token now also drops a sentence that cites a guideline token it was never given. `GuidelineRefs` on the summary row records which passage each token stood for, so an approved note stays traceable. `GET /v1/guidelines/search?q=` shows the retrieval step on its own.
+
+**Two embedders, one interface.** The default is `hashed-ngram-1024`: every word and word pair is hashed with FNV-1a into one of 1024 slots and pushed up or down, stop words removed, unit length. It is deterministic (EC-AI-01), needs no key and no network, and ranks the right passage first for every seeded loop. `voyage-3.5` from Voyage AI takes over when `VOYAGE_API_KEY` and `Knowledge:Embedder=voyage` are set. Either way the inputs are guideline text and three loop fields; nothing from the record reaches the embedder (EC-AI-03), and if Qdrant is down the summary is drafted without citations (EC-AI-05).
+
+| | |
+| --- | --- |
+| ![The Qdrant dashboard showing the guidelines-ke collection: a point whose payload is the missed-refill passage with its market, title, text and source](.github/readme/15-retrieval/qdrant-collection.png) | ![Terminal: the search endpoint for red flag blood pressure severe 182/112 returns the severe blood pressure passage first with its score and source; then the summary for KE-NYR-00412 in fallback mode carries the passage G1 it retrieved](.github/readme/15-retrieval/search-and-summary.png) |
+
+Tests: six retrieval tests without Docker (determinism, ranking for each seeded loop, the guard with guideline tokens, the no-patient-data query, one passage per loop de-duplicated) and one against a real Qdrant container (index twice, count once, the right passage first). Call card: `docs/ai-governance/model-calls/guideline-embedding.md`. The AI in this product is still one guarded model call plus the read-only OpenMRS MCP server; retrieval changes what that call can cite, never who is flagged.
 
 </details>
 

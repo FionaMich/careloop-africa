@@ -330,6 +330,10 @@ namespace CareLoop.Loops.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("dropped_lines");
 
+                    b.Property<string>("GuidelineRefs")
+                        .HasColumnType("text")
+                        .HasColumnName("guideline_refs");
+
                     b.Property<string>("Lines")
                         .IsRequired()
                         .HasColumnType("jsonb")

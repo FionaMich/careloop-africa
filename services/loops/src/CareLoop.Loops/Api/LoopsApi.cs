@@ -1,5 +1,6 @@
 using CareLoop.Loops.Domain;
 using CareLoop.Loops.Infrastructure;
+using CareLoop.Loops.Knowledge;
 using CareLoop.Loops.Summary;
 using CareLoop.Markets;
 using CareLoop.Platform;
@@ -18,7 +19,7 @@ public sealed record CloseRequest(CloseReason Reason, string? EvidenceRef, strin
 
 public sealed record RuleView(string Key, decimal Value, string Source, DateTimeOffset? UpdatedAt);
 
-public sealed record SummaryView(Guid Id, string Status, string Model, IReadOnlyList<SummaryLine> Lines, int DroppedLines, DateTimeOffset CreatedAt);
+public sealed record SummaryView(Guid Id, string Status, string Model, IReadOnlyList<SummaryLine> Lines, int DroppedLines, DateTimeOffset CreatedAt, IReadOnlyList<SummaryPassage> Passages);
 
 public static class LoopsApi
 {
@@ -32,6 +33,7 @@ public static class LoopsApi
         v1.MapPut("/rules/{key}", PutRule);
         v1.MapPost("/clock/tick", Tick);
         v1.MapPost("/patients/{patientRef}/summary", DraftSummary);
+        v1.MapGet("/guidelines/search", Guidelines);
         v1.MapPost("/summaries/{id:guid}/approve", (Guid id, [FromBody] Decision d, LoopsDb db, TimeProvider clock, CancellationToken ct) => Decide(id, d, SummaryStatus.Approved, db, clock, ct));
         v1.MapPost("/summaries/{id:guid}/discard", (Guid id, [FromBody] Decision d, LoopsDb db, TimeProvider clock, CancellationToken ct) => Decide(id, d, SummaryStatus.Discarded, db, clock, ct));
         v1.MapGet("/market", (MarketPack pack) => Results.Ok(new { pack.Code, pack.Country, pack.Languages, pack.DefaultLanguage, pack.EmergencyNumbers, pack.TimeZone, pack.CommunityWorkerTitle, pack.UssdCode, pack.Record, pack.Law }));
@@ -90,16 +92,25 @@ public static class LoopsApi
     private static async Task<IResult> Tick(IServiceProvider services, CancellationToken ct) => Results.Ok(new { published = await LoopClock.TickAsync(services, ct) });
 
     /// <summary>One model call with a call card. Patient identity comes from the route the clinician opened, never from the model.</summary>
-    private static async Task<IResult> DraftSummary(string patientRef, LoopsDb db, ILoopSummaryModel model, SummaryModelOptions options, TimeProvider clock, ILogger<LoopSummaryRecord> logger, CancellationToken ct)
+    private static async Task<IResult> DraftSummary(string patientRef, LoopsDb db, ILoopSummaryModel model, SummaryModelOptions options, GuidelineRetriever retriever, KnowledgeOptions knowledge, TimeProvider clock, ILogger<LoopSummaryRecord> logger, CancellationToken ct)
     {
         var loops = await db.Loops.AsNoTracking().Where(l => l.PatientRef == patientRef && l.Status != LoopStatus.Closed).OrderBy(l => l.SeverityRank).ToListAsync(ct);
         var input = LoopSummaryGuard.Input(loops);
         var tokens = string.Join(',', input.Loops.Select(l => l.Token));
         var now = clock.GetUtcNow();
+        if (loops.Count > 0)
+        {
+            // Retrieval runs even without a summary model, so the fallback list can still show the passage behind each loop.
+            var passages = await RetrieveAsync(retriever, knowledge, input.Loops, logger, ct);
+            input = input with { Passages = passages };
+            db.AiEvents.Add(new AiEvent { At = now, UseCase = "guideline-embedding", Model = retriever.Embedder.Model, Provider = retriever.Embedder.Provider, Region = retriever.Embedder.Region, LoopTokens = tokens, Decision = passages.Count > 0 ? "retrieved" : "none" });
+        }
+
+        var refs = string.Join(';', (input.Passages ?? []).Select(p => $"{p.Token}={p.PassageId}"));
         LoopSummaryRecord record;
         if (!model.IsConfigured || loops.Count == 0)
         {
-            record = new LoopSummaryRecord { PatientRef = patientRef, Status = SummaryStatus.Fallback, Lines = LoopSummaryGuard.PlainList(input), Model = "none", CreatedAt = now };
+            record = new LoopSummaryRecord { PatientRef = patientRef, Status = SummaryStatus.Fallback, Lines = LoopSummaryGuard.PlainList(input), Model = "none", GuidelineRefs = refs, CreatedAt = now };
             db.AiEvents.Add(new AiEvent { At = now, UseCase = "loop-summary", Model = "none", Provider = "none", Region = "local", LoopTokens = tokens, Decision = "fallback", SummaryId = record.Id });
         }
         else
@@ -108,21 +119,52 @@ public static class LoopsApi
             {
                 var result = await model.SummariseAsync(input, ct);
                 var (lines, dropped) = LoopSummaryGuard.Filter(result.Text, input);
-                record = new LoopSummaryRecord { PatientRef = patientRef, Status = SummaryStatus.Draft, Lines = lines, DroppedLines = dropped, Model = result.Model, CreatedAt = now };
+                record = new LoopSummaryRecord { PatientRef = patientRef, Status = SummaryStatus.Draft, Lines = lines, DroppedLines = dropped, Model = result.Model, GuidelineRefs = refs, CreatedAt = now };
                 db.AiEvents.Add(new AiEvent { At = now, UseCase = "loop-summary", Model = result.Model, Provider = result.Provider, Region = result.Region, LoopTokens = tokens, InputTokens = result.InputTokens, OutputTokens = result.OutputTokens, LatencyMs = result.LatencyMs, Decision = "drafted", SummaryId = record.Id });
             }
             catch (ModelUnavailableException e)
             {
                 // The panel still shows the plain list (EC-OPS-03).
                 logger.LogWarning("Loop summary model unavailable ({Reason}); serving the plain list", e.Message);
-                record = new LoopSummaryRecord { PatientRef = patientRef, Status = SummaryStatus.Fallback, Lines = LoopSummaryGuard.PlainList(input), Model = options.LoopSummary, CreatedAt = now };
+                record = new LoopSummaryRecord { PatientRef = patientRef, Status = SummaryStatus.Fallback, Lines = LoopSummaryGuard.PlainList(input), Model = options.LoopSummary, GuidelineRefs = refs, CreatedAt = now };
                 db.AiEvents.Add(new AiEvent { At = now, UseCase = "loop-summary", Model = options.LoopSummary, Provider = options.Provider, Region = options.InferenceGeo, LoopTokens = tokens, Decision = "unavailable", SummaryId = record.Id });
             }
         }
 
         db.Summaries.Add(record);
         await db.SaveChangesAsync(ct);
-        return Results.Ok(new SummaryView(record.Id, record.Status.ToString(), record.Model, record.Lines, record.DroppedLines, record.CreatedAt));
+        return Results.Ok(new SummaryView(record.Id, record.Status.ToString(), record.Model, record.Lines, record.DroppedLines, record.CreatedAt, input.Passages ?? []));
+    }
+
+    private static async Task<IReadOnlyList<SummaryPassage>> RetrieveAsync(GuidelineRetriever retriever, KnowledgeOptions knowledge, IReadOnlyList<SummaryInputLoop> loops, ILogger logger, CancellationToken ct)
+    {
+        try
+        {
+            return await retriever.ForLoopsAsync(loops, knowledge.MinScore, ct);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            // Qdrant or the embedder being down costs the citations, never the summary (EC-AI-05).
+            logger.LogWarning("Guideline retrieval unavailable ({Reason}); the summary carries no guideline citations", e.GetType().Name);
+            return [];
+        }
+    }
+
+    /// <summary>The retrieval step on its own, for the panel and the demo: the passages nearest a question, with their scores and sources.</summary>
+    private static async Task<IResult> Guidelines(string q, int? k, GuidelineRetriever retriever, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(q) || q.Length > 200) return Results.BadRequest(new { reason = "q is required, at most 200 characters" });
+        IReadOnlyList<GuidelineHit> hits;
+        try
+        {
+            hits = await retriever.SearchAsync(q, Math.Clamp(k ?? 3, 1, 10), ct);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return Results.Json(new { reason = "guideline index unavailable", cause = e.GetType().Name }, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
+        return Results.Ok(new { collection = retriever.Collection, embedder = retriever.Embedder.Model, index = retriever.Index.Kind, hits = hits.Select(h => new { h.Passage.Id, h.Passage.Title, h.Passage.Text, h.Passage.Source, score = MathF.Round(h.Score, 3) }) });
     }
 
     public sealed record Decision(string By);
@@ -137,6 +179,7 @@ public static class LoopsApi
         record.DecidedBy = d.By;
         db.AiEvents.Add(new AiEvent { At = record.DecidedAt.Value, UseCase = "loop-summary", Model = record.Model, Provider = "anthropic", Region = "us", LoopTokens = string.Join(',', record.Lines.Select(l => l.LoopToken).Distinct()), Decision = status.ToString().ToLowerInvariant(), SummaryId = record.Id });
         await db.SaveChangesAsync(ct);
-        return Results.Ok(new SummaryView(record.Id, record.Status.ToString(), record.Model, record.Lines, record.DroppedLines, record.CreatedAt));
+        return Results.Ok(new SummaryView(record.Id, record.Status.ToString(), record.Model, record.Lines, record.DroppedLines, record.CreatedAt, []));
     }
+
 }

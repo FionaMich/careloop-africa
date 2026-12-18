@@ -1,6 +1,7 @@
 using Anthropic;
 using CareLoop.Loops.Api;
 using CareLoop.Loops.Infrastructure;
+using CareLoop.Loops.Knowledge;
 using CareLoop.Loops.Summary;
 using CareLoop.Markets;
 using CareLoop.Platform;
@@ -28,6 +29,33 @@ var apiKey = builder.Configuration["Anthropic:ApiKey"] ?? builder.Configuration[
 builder.Services.AddSingleton<ILoopSummaryModel>(_ => string.IsNullOrWhiteSpace(apiKey) || modelOptions.Provider != "anthropic"
     ? new UnavailableSummaryModel()
     : new AnthropicSummaryModel(new AnthropicClient { ApiKey = apiKey, Timeout = TimeSpan.FromSeconds(60), MaxRetries = 1 }, modelOptions));
+
+// Retrieval: guideline passages embedded and stored per market. Local hashing and memory by default; Qdrant in Compose; Voyage only with a key.
+var knowledge = builder.Configuration.GetSection(KnowledgeOptions.Section).Get<KnowledgeOptions>() ?? new KnowledgeOptions();
+builder.Services.AddSingleton(knowledge);
+var voyageKey = builder.Configuration["Voyage:ApiKey"] ?? builder.Configuration["VOYAGE_API_KEY"];
+if (knowledge.Embedder == "voyage" && !string.IsNullOrWhiteSpace(voyageKey))
+{
+    var voyage = builder.Configuration.GetSection("Voyage").Get<VoyageOptions>() ?? new VoyageOptions();
+    builder.Services.AddSingleton(voyage);
+    builder.Services.AddHttpClient<IEmbedder, VoyageEmbedder>(c => { c.BaseAddress = new Uri(voyage.BaseUrl); c.DefaultRequestHeaders.Authorization = new("Bearer", voyageKey); c.Timeout = TimeSpan.FromSeconds(30); });
+}
+else
+{
+    builder.Services.AddSingleton<IEmbedder>(new HashedEmbedder());
+}
+
+if (!string.IsNullOrWhiteSpace(knowledge.QdrantUrl))
+{
+    builder.Services.AddHttpClient<IVectorIndex, QdrantIndex>(c => { c.BaseAddress = new Uri(knowledge.QdrantUrl.TrimEnd('/') + "/"); c.Timeout = TimeSpan.FromSeconds(10); });
+}
+else
+{
+    builder.Services.AddSingleton<IVectorIndex>(new InMemoryIndex());
+}
+
+builder.Services.AddSingleton<GuidelineRetriever>();
+builder.Services.AddHostedService<GuidelineIndexer>();
 
 var app = builder.Build();
 app.MapCareLoopDefaults().MapLoopsApi();

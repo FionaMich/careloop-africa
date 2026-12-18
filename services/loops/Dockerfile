@@ -17,9 +17,9 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
 WORKDIR /app
 COPY --from=build /app .
 # Country packs travel with the image; MARKET picks one at run time (ADR 0004).
-COPY markets/ke/pack.json markets/ke/
-COPY markets/za/pack.json markets/za/
-COPY markets/ng/pack.json markets/ng/
+COPY markets/ke/pack.json markets/ke/guidelines.md markets/ke/
+COPY markets/za/pack.json markets/za/guidelines.md markets/za/
+COPY markets/ng/pack.json markets/ng/guidelines.md markets/ng/
 ENV MARKETS_DIR=/app/markets
 USER $APP_UID
 EXPOSE 8080

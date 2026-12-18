@@ -109,6 +109,9 @@ public sealed record MarketPack
             .Select(d => Path.GetFileName(d)!)
             .OrderBy(c => c);
 
+    /// <summary>The markets folder in use: <c>MARKETS_DIR</c>, or the one found above the binary. Country files such as guidelines.md sit beside pack.json.</summary>
+    public static string MarketsDir(string? marketsDir = null) => marketsDir ?? Environment.GetEnvironmentVariable("MARKETS_DIR") ?? FindMarketsDir();
+
     private static string FindMarketsDir()
     {
         // Walks up from the binary (tests, dotnet run) until it finds markets/; containers copy markets/ next to the app.

@@ -85,12 +85,25 @@ services:
     ports: ["127.0.0.1:8094:8080"]
     depends_on: *depends
 
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    ports: ["127.0.0.1:6333:6333"]
+    volumes: ["qdrant-data:/qdrant/storage"]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333 && echo -e \"GET /readyz HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q 200 <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   loops:
     restart: on-failure
     build: { context: ., dockerfile: services/loops/Dockerfile }
     image: careloop-africa/loops:local
     environment:
       <<: *service-env
+      Knowledge__QdrantUrl: http://qdrant:6333
+      Knowledge__Embedder: ${KNOWLEDGE_EMBEDDER:-hashed}
+      VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
       ConnectionStrings__Database: Host=postgres;Database=loops;Username=loops_app_rw;Password=loops_app_local
       ConnectionStrings__Migrations: Host=postgres;Database=loops;Username=loops_migrator;Password=loops_migrator_local
       # The key comes from .env (git-ignored). Empty means the summary endpoint answers 503 and everything else still works.
@@ -210,6 +223,7 @@ services:
     command: ["python", "-I", "seed.py"]
 
 volumes:
+  qdrant-data:
   postgres-data:
   openmrs-data:
   openmrs-db-data:
