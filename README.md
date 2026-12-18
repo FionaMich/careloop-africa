@@ -13,13 +13,15 @@ Closing the loop between the clinic, the community health worker and the patient
 | Shape | Five C# microservices on .NET 10, each with its own PostgreSQL database, talking through versioned events with a transactional outbox and idempotent consumers; a YARP gateway in front; OpenMRS 3 read over FHIR R4 and never written; a React Native patient app; an OpenMRS 3 frontend module; three country packs on one codebase. |
 | Runs on | Docker Compose on a laptop with no internet beyond pulling images (`make up`); Helm charts with a default-deny network policy per service for a cluster. No cloud is used, by design, until the residency questions in ADR 0002 are answered. |
 | AI | Five uses of Claude through Anthropic's API, synthetic data only, US processing recorded in the residency register, each with a call card and a guard that checks the output before anyone sees it: the loop summary, a stall review of every escalated loop, a patient helper in ten languages answering only from a reviewed guide, a consult scribe that turns a nurse's dictation into a grounded FHIR note, and a discretion red team that reads every SMS template as a nosy stranger would. Every call is priced and recorded in `ai_events`; a daily budget stops the spend; the `/ai` ledger shows tokens, cost and latency per use. No model ever decides who is flagged or writes to a patient. |
-| Proof | 81 automated tests across .NET, the app and the module, plus 44 AI guard tests and four live evaluations against the real model; 42 edge cases carried as test names with their id; three country packs passing the same 42 contract tests each; a canary patient proving that no patient value reaches a log, event or URL; gitleaks on every push; CI green in 4 minutes 14 seconds with six container images built and scanned. |
+| Proof | 81 automated tests across .NET, the app and the module, plus 44 AI guard tests and four live evaluations against the real model; 42 edge cases carried as test names with their id; three country packs each passing the whole .NET suite (181 tests) and the same 45 contract tests in CI; a canary patient proving that no patient value reaches a log, event or URL; gitleaks on every push; CI green in 4 minutes 14 seconds with six container images built and scanned. |
 
 Status: built on 16 December 2026 in one working day with Claude Code, following [AGENTS.md](AGENTS.md). "How this was built" below says what exists, with the numbers measured that day; [Future work](#future-work) says what was designed and not finished.
 
 ## See it move
 
 Thirteen silent GIFs, each a real recording of the running stack on 18 December 2026 (synthetic data), framed by Remotion. Each runs one to two and a half minutes and loops. Made with `scripts/record.mjs`, which screencasts a scripted journey through the Chrome DevTools Protocol from a plan in `scripts/gif-plans/`, so every one can be remade after a change. Step 22 under "How this was built" describes each one and the tool it shows. A GIF over a few megabytes can take a moment to start on GitHub.
+
+**Which country each GIF shows.** Every GIF was recorded on the Kenya pack (`MARKET=ke`), so the patient screens are in Kiswahili or English and the numbers are Kenyan. The journeys behind them are not Kenya-only: the server-side tests behind them (sign-in codes, device binding and remote wipe, the USSD menu and SMS replies, the loop rules that fill the worklist, the helper's danger path and the AI budget, the scribe's grounding guard, the care desk) run in CI for South Africa and Nigeria too and pass. The app's own lock and PIN tests are Jest tests that do not depend on the country, as the table under Testing shows. A recording per country would show the same screens in isiZulu or Yoruba; the stack runs one country at a time (`make up MARKET=za`), and on this laptop's disk a second full stack is a day's work, so those recordings are future work rather than claimed.
 
 | The patient app | Lock, hide, Kiswahili, wipe |
 | --- | --- |
@@ -118,12 +120,22 @@ The threat model, the trust boundaries, the network layout and the eight things 
 | --- | --- |
 | `make test` | Unit tests, and integration tests against real PostgreSQL and RabbitMQ started by Testcontainers: health, OpenAPI, the canary scrubber and the duplicate-event inbox in every service, plus each service's own rules. |
 | `make test-edge` | Every edge case by id. A test named `EC_LOOP_005_...` carries the trait `Category=EdgeCase`; CI writes the table to the job summary and fails if any id is red. |
-| `make test MARKET=za` | The same 40 pack contract tests against another country: languages present for every template, no deny-list word in any rendered message, one SMS segment per reminder (GSM-7 or UCS-2 counted correctly, Yoruba tone marks included), valid emergency numbers, phone rules that produce E.164, timers with a source. |
+| `make test MARKET=za` | The whole suite for another country, including the same 45 pack contract tests against another country: languages present for every template, no deny-list word in any rendered message, one SMS segment per reminder (GSM-7 or UCS-2 counted correctly, Yoruba tone marks included), valid emergency numbers, phone rules that produce E.164, timers with a source. |
 | `make test-mcp` | The OpenMRS MCP server: tool schemas, the patient scope from the gateway header, refusals, no personal data in any response. |
 | `make eval` | The summary guard over the 14-line golden set: every advising, ungrounded, double-cited or injected line dropped, every grounded line kept. |
 | `make test-mobile` | The patient app's ten Jest tests: red-flag bands, the offline outbox, PIN lock and wipe after ten wrong tries, server-wins merge, no forbidden word in any string. |
 | `make test-o3` | The OpenMRS 3 module's logic: worklist order, deadline wording, loop descriptions by rule and value, no close as Seen or Transferred without evidence (`EC_LOOP_03`), URL encoding. |
 | `make test-all` | All of the above, as CI runs it. `make chaos`, `make load` and `make test-contract` print that they are not built and exit cleanly rather than claim tests that do not exist. |
+
+**Every country, every push.** CI runs the whole .NET suite three times, once per country pack, as three parallel jobs, and the container images are published only when all three pass. Run 50326564791 (commit 0aa17e9, 18 December 2026):
+
+| Country | Languages tested | .NET tests | Edge-case tests | Pack contract tests | Strict discretion red team |
+| --- | --- | --- | --- | --- | --- |
+| Kenya (`ke`) | Kiswahili, English | 181 passed, 4 skipped | 115 of 115 | 45 of 45 | Opus 176 reads, Sonnet 160 reads, 0 leaks |
+| South Africa (`za`) | isiZulu, English, isiXhosa, Afrikaans, Sesotho | 181 passed, 4 skipped | 115 of 115 | 45 of 45 | Opus 440, Sonnet 400, 0 leaks |
+| Nigeria (`ng`) | English, Hausa, Yoruba, Nigerian Pidgin, Igbo | 181 passed, 4 skipped | 115 of 115 | 45 of 45 | Opus 440 with 0 leaks; Sonnet 400 with 1 read flagged for review (see the red team section) |
+
+The four skipped tests are the live AI evaluations, which run only with a key (`make eval-live`). Adding South Africa and Nigeria to CI found two tests that still built Kenyan phone numbers, which the other packs rightly refuse; both now make a number in the current pack's format. The care desk (step 25), the USSD menu, consent, sign-in codes, device binding and the loop rules are all inside the suite each country runs.
 
 Rules that keep the tests trustworthy: fakes for every outside system (recorded OpenMRS responses, a fake CHT, a fake gateway, a scripted model), frozen clocks, fixed seeds, named personas shared by tests and demos, property-based tests for the rules (FsCheck), and test names that state the behaviour ("an impossible reading is a data error, never an emergency").
 
@@ -224,7 +236,7 @@ Three one-page runbooks sit beside the existing `loop-clock-stalled.md` in `docs
 | TypeScript source | 736 lines in the patient app, 286 in the OpenMRS 3 module |
 | Automated tests | 59 in .NET (facts, theories and properties), 10 Jest in the app, 5 in the module, 7 contrast checks: 81 |
 | Edge cases | 23 ids carried as test names; 36 catalogued, the rest planned with their handling written |
-| Country packs | 3 packs, 8 templates each; Kenya 2 languages (16 template and 16 USSD strings), South Africa 5 languages and Nigeria 5 languages (40 template and 40 USSD strings each, 18 December 2026); 42 contract tests each. Every string outside English and Kiswahili was drafted by the build agent and is marked unreviewed until a speaker signs it off |
+| Country packs | 3 packs, 15 templates each since step 25 (8 on 16 December); Kenya 2 languages (16 template and 16 USSD strings), South Africa 5 languages and Nigeria 5 languages (40 template and 40 USSD strings each, 18 December 2026); 42 contract tests each. Every string outside English and Kiswahili was drafted by the build agent and is marked unreviewed until a speaker signs it off |
 | Message size | One GSM-7 segment for every Kiswahili, English and isiZulu reminder; one UCS-2 segment for every Yoruba, Hausa and Pidgin reminder, tone marks counted |
 | CI | 4 minutes 14 seconds end to end: guards 12 s, patient app tests 34 s, build and test with Testcontainers, six images built and scanned in parallel |
 | Images | Six, built and scanned in CI in parallel and pushed to GHCR from `main`; chiselled Ubuntu with time zone data and ICU (the `chiseled-extra` base), non-root, no shell, health probe in the binary; gateway 242 MB, services 326 to 345 MB |
