@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canClose, describe, dueWords, sortRows } from './loops.ts';
+import { canClose, clockFraction, countBy, describe, dueWords, openedPerDay, sortRows, worklistCounts } from './loops.ts';
 import { urls } from './api.ts';
 
 test('worklist sorts an emergency above a routine loop, then by the earliest deadline', () => {
@@ -33,4 +33,32 @@ test('EC_LOOP_03: closing as Seen or Transferred without evidence is refused in 
 test('urls carry the patient uuid encoded and nothing else', () => {
   assert.equal(urls.patientLoops('http://gw', 'ab/cd'), 'http://gw/loops/v1/patients/ab%2Fcd/loops');
   assert.equal(urls.close('http://gw', '1'), 'http://gw/loops/v1/loops/1/close');
+});
+
+test('the clock bar fills from opening to the deadline and stays full once it has passed', () => {
+  assert.equal(clockFraction('2026-12-17T08:00:00Z', '2026-12-17T12:00:00Z', new Date('2026-12-17T10:00:00Z')), 0.5);
+  assert.equal(clockFraction('2026-12-17T08:00:00Z', '2026-12-17T12:00:00Z', new Date('2026-12-18T10:00:00Z')), 1);
+  assert.equal(clockFraction('2026-12-17T08:00:00Z', '2026-12-17T12:00:00Z', new Date('2026-12-17T07:00:00Z')), 0);
+});
+
+test('the figures above the worklist count every loop once', () => {
+  const loop = (severity: number, status: string, due: string) => ({ severity, status, firstContactDueAt: due }) as never;
+  const rows = [
+    { patientRef: 'a', severity: 1, nextDeadline: '', loops: [loop(1, 'Open', '2026-12-16T00:00:00Z'), loop(2, 'Contacted', '2026-12-20T00:00:00Z')] },
+    { patientRef: 'b', severity: 2, nextDeadline: '', loops: [loop(2, 'Scheduled', '2026-12-20T00:00:00Z')] },
+  ];
+  assert.deepEqual(worklistCounts(rows, new Date('2026-12-17T00:00:00Z')), { loops: 3, patients: 2, emergencies: 1, urgent: 2, pastDeadline: 1, escalated: 0, contacted: 2 });
+});
+
+test('a referral reads as words, not as its concept id', () => {
+  assert.equal(describe({ type: 'referral', triggerValue: 'referral', reasonCode: '1041AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }), 'Community referral');
+  assert.equal(describe({ type: 'red-flag-bp', triggerValue: '182/112', reasonCode: 'bp-severe' }), 'Blood pressure: red flag (182/112, rule bp-severe)');
+  assert.equal(describe({ type: 'RedFlagBp', triggerValue: '182/112', reasonCode: 'bp-severe' }), 'Blood pressure: red flag (182/112, rule bp-severe)');
+});
+
+test('breakdowns count per label largest first and per day oldest first', () => {
+  const loop = (type: string, openedAt: string) => ({ type, openedAt }) as never;
+  const loops = [loop('referral', '2026-12-17T10:00:00Z'), loop('referral', '2026-12-17T11:00:00Z'), loop('red-flag-bp', '2026-12-15T10:00:00Z')];
+  assert.deepEqual(countBy(loops, (l) => l.type), [{ label: 'referral', count: 2 }, { label: 'red-flag-bp', count: 1 }]);
+  assert.deepEqual(openedPerDay(loops, new Date('2026-12-17T20:00:00Z'), 3), [{ day: '2026-12-15', count: 1 }, { day: '2026-12-16', count: 0 }, { day: '2026-12-17', count: 2 }]);
 });

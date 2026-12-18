@@ -3,7 +3,7 @@
 Two things inside OpenMRS 3, so a clinician never leaves the chart:
 
 - **Open loops panel** in the patient chart summary (`patient-chart-summary-dashboard-slot`): every open loop for the patient with its urgency, the rule and value that opened it, the owner, the first-contact deadline and the close-by date, and a close form that needs a reason and, for Seen or Transferred, an evidence reference. Every write is confirmed by a person.
-- **Worklist** page at `/openmrs/spa/open-loops` (and a link on the home dashboard): one row per patient, emergencies first, then by the earliest deadline. It shows patient references only; the chart shows the name.
+- **Worklist** page at `/openmrs/spa/open-loops` (and a link on the home dashboard): a dashboard: figures, breakdowns by type, owner, stage and day opened, then one row per loop, emergencies first, then by the earliest deadline, with a clock bar and the last step, and the clinician rules beside it. It shows patient references only; the chart shows the name.
 
 The module reads `GET /loops/v1/patients/{uuid}/loops` and `GET /loops/v1/worklist` and posts `POST /loops/v1/loops/{id}/close` on the CareLoop gateway (`careloopBaseUrl` in the module config). It writes nothing to OpenMRS.
 
@@ -27,4 +27,4 @@ npm install && npm run start      # the O3 dev server against a running OpenMRS,
 npm run build                     # dist/ for the app shell's import map
 ```
 
-Status on 16 December 2026: logic and views written and type-checked; the tests pass; the module has not yet been built with the OpenMRS tooling or loaded into the local O3 shell, because that install was not possible on the build laptop that day. That is the first ticket of the next session, and it is listed in the main README under what is not built.
+Status on 18 December 2026: built with `npm run build` (webpack on the OpenMRS config, pinned to webpack 5.105.3) in CI and locally; registered in the local O3 shell by `openmrs/frontend/register-module.py` and the Compose mounts on `openmrs-frontend`; the panel, the worklist page and the home link all run against the live gateway. `dist/` is git-ignored, so run `npm run build` once before `make up` to see the module in the shell.

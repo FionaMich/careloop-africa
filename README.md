@@ -290,7 +290,7 @@ The web phone simulator at `/simulator` is the demo's handset: an inbox for the 
 
 `apps/o3-open-loops` is an OpenMRS 3 frontend module in the shape the O3 app shell loads: `routes.json` mounts the `open-loops-panel` extension in the patient chart's summary dashboard, a `worklist` page at `/openmrs/spa/open-loops` and a link on the home dashboard; `index.ts` registers the config schema (`careloopBaseUrl`) and the lazy lifecycles. The panel lists every open loop for the patient with its urgency, the rule and value that opened it, the owner, the first-contact deadline and the close-by date, and a close form that needs a reason and, for Seen or Transferred, an evidence reference, checked in the form before any request and again by the service. The worklist shows patient references only; the chart shows the name. Both views use the shared design tokens, so the panel and the patient app look like one product.
 
-The logic (sorting, deadline wording, descriptions, the close rule, the URLs) is in two files with no React, tested with `node --test` in CI. Status: written and type-checked; not yet built with the OpenMRS tooling or loaded into the local O3 shell, because that install was not possible on the build laptop on the day. It is the first ticket of the next session.
+The logic (sorting, deadline wording, descriptions, the close rule, the breakdown counts, the URLs) is in two files with no React, tested with `node --test` in CI. Built with webpack and the OpenMRS webpack config in CI and loaded into the local O3 shell in step 23.
 
 </details>
 
@@ -610,12 +610,31 @@ Along the way CI failed on the loops image: `.dockerignore` excluded every markd
 </details>
 
 
+<details>
+<summary><strong>23. The module inside OpenMRS 3</strong>: built in CI, registered in the local shell, reading live loops from the gateway</summary>
+
+![The Open loops worklist inside the OpenMRS 3 shell: figures, breakdowns by type, owner, stage and day, every open loop with its clock, and the rules beside it](.github/readme/07-o3-open-loops-panel/o3-worklist.png)
+
+![Wanjiku's chart in OpenMRS 3 with the Open loops panel showing her red-flag blood pressure loop beside the vitals widgets](.github/readme/07-o3-open-loops-panel/o3-chart-panel.png)
+
+![The OpenMRS 3 home page with the Open loops link in the left navigation](.github/readme/07-o3-open-loops-panel/o3-home-link.png)
+
+The module is built with `webpack --mode production` on the OpenMRS webpack config (`openmrs build` builds the app shell, not a module, which was the first mistake). A CI job installs the O3 toolchain, builds the bundle and keeps it as an artifact; webpack is pinned to 5.105.3, the version the OpenMRS config ships with, because 5.114 fails the build.
+
+Loading it into the local shell needed no change to the OpenMRS image. `openmrs/frontend/register-module.py` reads the running shell's `importmap.json` and `routes.registry.json`, adds the module, and writes both files into `openmrs/frontend/`; Compose mounts them and the built `dist/` into the frontend container. The shell still did not see the module after that, although curl did: the image's nginx serves precompressed `.br` and `.gz` copies of the original files to browsers that accept them, so the mounted JSON was ignored. A mounted `nginx.conf` that turns that off fixed it. The gateway allows the shell's origin only, with credentials, so the module calls it from `localhost:8090`.
+
+Two service bugs surfaced only once a real OpenMRS page called the API: the chart panel asked for a patient's loops without `includeClosed` and got a 400 (the flag now defaults to false), and the integration service's polling failed on every page after the first because OpenMRS writes its FHIR next link as `/R4?_getpages=` with no slash, which the old slice turned into an unusable URL. With both fixed, the chain runs on the laptop: a 182/112 reading posted to OpenMRS for Wanjiku is polled, opens a red-flag loop under her FHIR uuid, and that loop appears in her chart panel and on the worklist page inside OpenMRS.
+
+The worklist page fills the screen and reads as a dashboard: six figures (open loops, emergencies, urgent, past first contact, escalated, reached), breakdowns by type, owner, stage and day opened, then every loop with a clock bar from opening to its deadline, its last step, and the clinician rules with their sources beside it. The 286 community referrals in the screenshot are the OpenMRS demo data's service requests, which the integration turned into loops on its first full pass; the five blood pressure loops are the seeded personas.
+
+</details>
+
+
 ## Future work
 
 CareLoop Africa closed its first day on 16 December 2026 with these items designed but not built, or built but not yet proven on the running stack:
 
 - **The seeded OpenMRS journey.** The stack now runs end to end on the laptop with demo data posted through the services (step 15). `make seed` against a live OpenMRS, which creates the personas in the chart and lets `openmrs-integration` open the viral load, glucose and missed-visit loops by polling, still waits on OpenMRS finishing its first-run setup on this disk; `scripts/e2e.sh` runs after it.
-- **The OpenMRS 3 module built with the O3 tooling** and loaded into the local app shell; today it is type-checked and its logic is tested.
 - **The clickable design prototype and the 200% text check** on a 360 by 640 device, and Maestro journeys for the app.
 - **Facility authentication** (`Gateway:Auth` with Entra ID or Keycloak and the care-team policy), provider signatures on the webhooks, TLS, a dedicated OpenMRS user: the eight items in [SECURITY.md](SECURITY.md).
 - **k6 load tests, Toxiproxy chaos tests, Pact contracts**, and the kind cluster with Tilt.
