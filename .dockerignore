@@ -10,3 +10,4 @@ templates/
 .env
 .env.*
 !services/assistant/corpus/*.md
+!markets/*/guidelines.md
