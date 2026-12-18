@@ -3,7 +3,7 @@
 // types one character at a time. A step {"mark": "text"} stamps a chapter at that moment; the GIF scenes read the marks as their captions. Output: <dir>/NNNN.jpg and <dir>/frames.json with each frame's time in milliseconds.
 // Usage: CHROME=/path/to/chrome node scripts/record.mjs <plan.json>   (the README's plans are in scripts/gif-plans/)
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const plan = JSON.parse(readFileSync(process.argv[2], 'utf8'));
@@ -48,7 +48,7 @@ const HELPERS = `(()=>{
   return "helpers"})()`;
 
 for (const scene of plan) {
-  dir = scene.dir.replace(/^REC\//, REC + '/'); mkdirSync(dir, { recursive: true }); frames.length = 0;
+  dir = scene.dir.replace(/^REC\//, REC + '/'); rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); frames.length = 0;
   await send('Emulation.setDeviceMetricsOverride', { width: scene.width, height: scene.height, deviceScaleFactor: 2, mobile: !!scene.mobile });
   if (scene.storage) { await send('Page.navigate', { url: scene.url }); await sleep(800); for (const [k, v] of Object.entries(scene.storage)) await evaluate(`localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)})`); }
   await send('Page.navigate', { url: scene.url });

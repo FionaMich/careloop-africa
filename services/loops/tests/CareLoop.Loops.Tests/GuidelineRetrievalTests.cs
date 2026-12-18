@@ -18,7 +18,7 @@ public sealed class GuidelineRetrievalTests
             new SummaryInputLoop("L1", Guid.NewGuid(), "red-flag-bp", "bp-severe", "182/112", new(2026, 12, 16), new(2026, 12, 17), "Clinician", "Open"),
             new SummaryInputLoop("L2", Guid.NewGuid(), "high-viral-load", "vl-high", "12000", new(2026, 12, 13), new(2026, 12, 27), "Nurse", "Open"),
         ],
-        [new SummaryPassage("G1", "severe-blood-pressure-reading", "Severe blood pressure reading", "A reading at or above 180/110 mmHg is a red flag.", "Kenya CVD guidelines 2018")]);
+        [new SummaryPassage("G1", "severe-blood-pressure-reading", "Severe blood pressure reading", "A reading at or above 180/110 mmHg is a red flag.", "national hypertension guideline")]);
 
     [Fact]
     public void Every_market_ships_guideline_notes_with_a_source_on_each_passage()
