@@ -53,7 +53,7 @@ public static class LoopsApi
         return Results.Ok(rows);
     }
 
-    private static async Task<IResult> PatientLoops(string patientRef, LoopsDb db, MarketPack pack, bool includeClosed, CancellationToken ct) =>
+    private static async Task<IResult> PatientLoops(string patientRef, LoopsDb db, MarketPack pack, CancellationToken ct, bool includeClosed = false) =>
         Results.Ok((await db.Loops.AsNoTracking().Where(l => l.PatientRef == patientRef && (includeClosed || l.Status != LoopStatus.Closed)).OrderBy(l => l.SeverityRank).ThenBy(l => l.OpenedAt).ToListAsync(ct)).Select(l => View(l, pack)));
 
     private static async Task<IResult> GetLoop(Guid id, LoopsDb db, MarketPack pack, CancellationToken ct) =>
