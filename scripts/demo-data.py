@@ -29,7 +29,9 @@ PERSONAS = [
 
 for ref, phone, lang, chp, (reason, sys_, dia, hours) in PERSONAS:
     if phone:
-        s, b = call("PUT", f"{G}/messaging/v1/consents/{ref}", {"phone": phone, "language": lang, "disclosureRecorded": True, "birthYear": 1970})
+        s, b = call("PUT", f"{G}/messaging/v1/consents/{ref}", {"phone": phone, "language": lang, "disclosureRecorded": True, "birthYear": 1970,
+                                                                  # Akinyi said no to campaigns: the care desk shows the separate yes.
+                                                                  "campaignsAllowed": ref != "KE-NYR-00988"})
         assert s in (200, 201), (ref, s, b)
     s, _ = call("PUT", f"{G}/community/v1/patients/{ref}/chp", {"chpRef": chp}); assert s == 204, (ref, s)
     report = {"_id": f"demo-referral-{ref}", "form": "referral", "reported_date": NOW_MS - hours * 3_600_000, "contact": {"_id": chp},

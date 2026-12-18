@@ -140,6 +140,12 @@ services:
       AfricasTalking__ApiKey: ${AFRICASTALKING_API_KEY:-}
       AfricasTalking__From: ${AFRICASTALKING_FROM:-}
       AfricasTalking__CallbackToken: ${AFRICASTALKING_CALLBACK_TOKEN:-}
+      # Voice stays off until the clinic has an Africa's Talking virtual number and a desk phone to bridge to.
+      AfricasTalking__VoiceNumber: ${AFRICASTALKING_VOICE_NUMBER:-}
+      AfricasTalking__AgentNumber: ${AFRICASTALKING_AGENT_NUMBER:-}
+      AfricasTalking__DataProductName: ${AFRICASTALKING_DATA_PRODUCT:-CareLoop thanks}
+      # The approver's phone: campaign and reward approval codes go here by SMS. Synthetic number for the demo.
+      Care__ApproverPhone: ${CARE_APPROVER_PHONE:-0700000999}
     ports: ["127.0.0.1:8093:8080"]
     depends_on: *depends
 
