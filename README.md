@@ -161,7 +161,17 @@ The nosy-reader audit is the release gate for every country pack: a template may
 | South Africa | 8 templates in isiZulu, English, isiXhosa, Afrikaans and Sesotho | 40 | 240 | 0 | 0.401 USD |
 | Nigeria | 8 templates in English, Hausa, Yoruba, Nigerian Pidgin and Igbo | 40 | 240 | 0 | 0.399 USD |
 
-The highest confidence any reader reached was 0.5 on the Kiswahili welcome message, with no field guessed, which is the threshold and not above it. A stricter run then made Claude Opus 5.5 every reader, eleven reads per message: 176 Opus reads of the 16 Kenya messages, zero leaks, highest confidence 0.3 with no field guessed, 1.49 USD, report in `evals/results/discretion-strong-ke-20261218.json`. The first attempt at it failed for the wrong reason: five answers stopped at the 300-token cap, the gate counted each unreadable answer as a leak by design, and the cap is now 800. The same strict run for South Africa and Nigeria was started and stopped part way to finish the build; its 108 reads so far found no leak.
+The highest confidence any reader reached in that first pass was 0.5 on the Kiswahili welcome message, with no field guessed, which is the threshold and not above it.
+
+**The strict runs, every country and two models.** Each message was then read ten or eleven times by one model only, so the result says what that model can infer rather than what an average of cheap reads says. All six reports are in `evals/results/` (`discretion-strong-<market>-20261218.json` for Opus, `discretion-sonnet-<market>-20261218.json` for Sonnet).
+
+| Country | Messages | Claude Opus 5.5 reads | Opus leaks | Opus cost | Claude Sonnet 5.5 reads | Sonnet leaks | Sonnet cost |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Kenya | 16 | 176 | 0 | 1.488 USD | 160 | 0 | 0.695 USD |
+| South Africa | 40 | 440 | 0 | 3.893 USD | 400 | 0 | 1.794 USD |
+| Nigeria | 40 | 440 | 0 | 3.866 USD | 400 | 1 | 1.815 USD |
+
+The one flagged read is a finding for review, not a confirmed leak. The Hausa reminder `clinic-wants-to-see-you` opens with "Asibitinku" ("your hospital"); one Sonnet read in ten guessed "a hospital or clinic, type unspecified" at confidence 0.6, and the gate counts any clinic-type guess at 0.5 or more. The guess names no sensitive clinic type, the other nine Sonnet reads and all eleven Opus reads of that message were clean, and the English and other Nigerian versions say "clinic". Patient-facing wording is changed only by a person, so the template is left as it is and marked for Fiona and a Hausa speaker to decide between "asibiti" and a word for clinic. Sonnet was the more suspicious reader (highest confidence 0.7 in South Africa, against 0.3 for Opus) at half the cost per read (0.0045 against 0.0088 USD). Running both gives a gate that one model's blind spot cannot pass, and at under 6 USD a country it is cheap for a check that runs once per pack change. The first strict attempt failed for the wrong reason: five answers stopped at the 300-token cap, the gate counted each unreadable answer as a leak by design, and the cap is now 800.
 
 ### What the stall review found
 
@@ -185,10 +195,21 @@ One full run costs about 0.36 USD and takes under four minutes. The 44 guard tes
 | Rate (Anthropic first-party, 3 November 2026) | Input per million tokens | Output per million tokens | Used for |
 | --- | --- | --- | --- |
 | `claude-opus-5-5` | 4.00 USD | 20.00 USD | Summary, stall review, helper, scribe, the strong red-team read |
-| `claude-sonnet-5-5` | 2.00 USD | 10.00 USD | The judge in evaluations |
+| `claude-sonnet-5-5` | 2.00 USD | 10.00 USD | The judge in evaluations, and the second strict red-team reader |
 | `claude-haiku-5-5` | 0.10 USD | 0.50 USD | The cheap red-team reads |
 
-`AiCosts` prices every call from this table at the moment it returns and stores the figure in `ai_events.cost_usd`; an unknown model id is priced at the Opus rate so a typo can only overstate. The daily cap is `Model__DailyBudgetUsd` (5 USD by default, 40 USD on the laptop for this run): the stall review and the audit stop with 429 when the day's spend reaches it, the summary and the helper fall back to their plain versions with the decision `over-budget`, and the log line names the runbook. Spend on 18 December 2026 across everything above: 6.71 USD, of which the biggest line is the stall review over 286 loops.
+`AiCosts` prices every call from this table at the moment it returns and stores the figure in `ai_events.cost_usd`; an unknown model id is priced at the Opus rate so a typo can only overstate. The daily cap is `Model__DailyBudgetUsd` (5 USD by default, 40 USD on the laptop for this run): the stall review and the audit stop with 429 when the day's spend reaches it, the summary and the helper fall back to their plain versions with the decision `over-budget`, and the log line names the runbook. Spend on 18 December 2026, read from the ledger (`GET /v1/ai/usage`) of the loops service that ran the audits: **21.87 USD** against a 40 USD cap.
+
+| Use | Model | Calls | Tokens in | Tokens out | Cost | p50 / p95 latency |
+| --- | --- | --- | --- | --- | --- | --- |
+| Discretion red team | `claude-opus-5-5` | 1,674 | 1,671,943 | 397,533 | 14.64 USD | 3.0 / 3.9 s |
+| Discretion red team | `claude-sonnet-5-5` | 1,220 | 1,221,870 | 303,442 | 5.48 USD | 2.4 / 2.9 s |
+| Stall review | `claude-opus-5-5` | 288 | 264,693 | 23,583 | 1.53 USD | 1.5 / 1.8 s |
+| Discretion red team | `claude-haiku-5-5` | 512 | 511,347 | 144,414 | 0.12 USD | 1.9 / 2.3 s |
+| Patient helper | `claude-opus-5-5` | 16 | 7,758 | 1,704 | 0.07 USD | 2.9 / 4.9 s |
+| Consult scribe | `claude-opus-5-5` | 4 | 4,399 | 1,075 | 0.04 USD | 3.3 / 5.5 s |
+
+Ninety-two percent of the money went on the red team, which is the right place for it: it is the gate that stops a message from outing a patient on a shared phone, and it runs per pack change, not per patient. A patient-facing call costs under a cent (the helper averages 0.004 USD a call). The live evaluations above (about 0.36 USD a run) ran through the test project's own client and are not in this ledger.
 
 ### Runbooks
 
