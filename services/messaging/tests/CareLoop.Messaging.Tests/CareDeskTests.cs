@@ -208,6 +208,48 @@ public sealed class CareDeskTests(IntegrationFixture fixture)
         Assert.Equal(1, await CountAsync(patientRef, "staff-reply"));
     }
 
+    [Fact]
+    public async Task a_patient_with_an_open_loop_who_presses_3_on_ussd_is_queued_for_a_call_back_against_that_loop()
+    {
+        using var client = fixture.App.CreateClient();
+        var (patientRef, phone) = await PatientAsync(client);
+        var loopId = Guid.NewGuid();
+        await using (var scope = fixture.App.Services.CreateAsyncScope())
+        {
+            var sender = scope.ServiceProvider.GetRequiredService<Sender>();
+            await sender.SendAsync(loopId, patientRef, "visit-reminder", new Dictionary<string, string> { ["day"] = "Mon 11 Jan", ["ussd"] = "*384#" }, Ct);
+            await scope.ServiceProvider.GetRequiredService<MessagingDb>().SaveChangesAsync(Ct);
+        }
+
+        var reply = await client.PostAsJsonAsync("/v1/ussd", new { sessionId = $"s-{Guid.NewGuid():N}", phoneNumber = phone, text = "3" }, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, reply.StatusCode);
+        await using var check = fixture.App.Services.CreateAsyncScope();
+        var call = Assert.Single(await check.ServiceProvider.GetRequiredService<MessagingDb>().Calls.Where(c => c.PatientRef == patientRef).ToListAsync(Ct));
+        Assert.Equal(loopId, call.LoopId);
+    }
+
+    [Fact, Trait("Category", "EdgeCase")]
+    public async Task EC_MSG_023_two_patients_on_one_phone_both_reach_the_menu_and_one_stop_word_opts_both_out()
+    {
+        using var client = fixture.App.CreateClient();
+        var (first, phone) = await PatientAsync(client);
+        var second = $"desk-{Guid.NewGuid():N}";
+        var shared = await client.PutAsJsonAsync($"/v1/consents/{second}", new { phone, language = "en", disclosureRecorded = true }, Ct);
+        Assert.True(shared.IsSuccessStatusCode, $"consent: {shared.StatusCode}");
+
+        var menu = await client.PostAsJsonAsync("/v1/ussd", new { sessionId = $"s-{Guid.NewGuid():N}", phoneNumber = phone, text = "" }, Ct);
+        Assert.Equal(HttpStatusCode.OK, menu.StatusCode);
+        Assert.StartsWith("CON ", await menu.Content.ReadAsStringAsync(Ct));
+
+        var stop = await client.PostAsJsonAsync("/v1/gateway/inbound", new { from = phone, text = "STOP" }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, stop.StatusCode);
+        await using var check = fixture.App.Services.CreateAsyncScope();
+        var statuses = await check.ServiceProvider.GetRequiredService<MessagingDb>().Consents
+            .Where(c => c.PatientRef == first || c.PatientRef == second).Select(c => c.Status).ToListAsync(Ct);
+        Assert.Equal([ConsentStatus.Withdrawn, ConsentStatus.Withdrawn], statuses);
+    }
+
     [Theory, Trait("Category", "EdgeCase")]
     [InlineData("/airtime-status")]
     [InlineData("/data-status")]

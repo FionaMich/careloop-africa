@@ -97,6 +97,13 @@ public static class MessagingApi
         return Results.Ok(View(consent));
     }
 
+    /// <summary>Two patients can share one phone (EC-MSG-023). The phone speaks for the patient who most recently said yes on it.</summary>
+    internal static Task<Consent?> ConsentForPhoneAsync(IQueryable<Consent> consents, string phoneHash, CancellationToken ct) =>
+        consents.Where(c => c.PhoneHash == phoneHash)
+            .OrderByDescending(c => c.Status == ConsentStatus.Given)
+            .ThenByDescending(c => c.UpdatedAt)
+            .FirstOrDefaultAsync(ct);
+
     /// <summary>A sign-in code for the app. The number must already be the one the clinic holds; the code is the only content.</summary>
     /// <summary>At most five codes an hour to one number (EC-MSG-08), so a stolen number cannot be hammered and the patient is not flooded.</summary>
     public const int SignInCodesPerHour = 5;
@@ -104,7 +111,7 @@ public static class MessagingApi
     private static async Task<IResult> SendOtp(OtpRequest r, MessagingDb db, Phones phones, Sender sender, TimeProvider clock, CancellationToken ct)
     {
         var e164 = phones.Normalise(r.Phone);
-        var consent = e164 is null ? null : await db.Consents.AsNoTracking().SingleOrDefaultAsync(c => c.PhoneHash == phones.Hash(e164), ct);
+        var consent = e164 is null ? null : await ConsentForPhoneAsync(db.Consents.AsNoTracking(), phones.Hash(e164), ct);
         if (consent is null) return Results.NotFound(new { reason = "number-not-registered" });
         var since = clock.GetUtcNow().AddHours(-1);
         var recent = await db.Messages.CountAsync(m => m.PatientRef == consent.PatientRef && m.TemplateKey == "sign-in-code" && m.CreatedAt >= since, ct);
@@ -119,15 +126,19 @@ public static class MessagingApi
     {
         var db = outbox.DbContext;
         var e164 = phones.Normalise(sms.From);
-        var consent = e164 is null ? null : await db.Consents.SingleOrDefaultAsync(c => c.PhoneHash == phones.Hash(e164), ct);
+        var consent = e164 is null ? null : await ConsentForPhoneAsync(db.Consents, phones.Hash(e164), ct);
         if (consent is null) return Results.Accepted();
         var text = sms.Text.Trim();
         var stopWords = pack.Ussd["stop-word"].Values.Append("STOP");
         if (stopWords.Any(w => string.Equals(w, text, StringComparison.OrdinalIgnoreCase)))
         {
-            consent.Status = ConsentStatus.Withdrawn;
-            consent.UpdatedAt = clock.GetUtcNow();
-            await outbox.PublishAsync(new PatientOptedOut(consent.PatientRef, Sender.Channel));
+            // A stop word speaks for the phone, so every patient who shares it is opted out, not only the one the menu serves.
+            foreach (var shared in await db.Consents.Where(c => c.PhoneHash == consent.PhoneHash && c.Status != ConsentStatus.Withdrawn).ToListAsync(ct))
+            {
+                shared.Status = ConsentStatus.Withdrawn;
+                shared.UpdatedAt = clock.GetUtcNow();
+                await outbox.PublishAsync(new PatientOptedOut(shared.PatientRef, Sender.Channel));
+            }
             // The goodbye is the one message allowed after a stop word, and it is sent before the status is checked again.
             var bye = new Message { PatientRef = consent.PatientRef, TemplateKey = "opted-out", Language = consent.Language, Channel = Sender.Channel, Status = MessageStatus.Queued, CreatedAt = clock.GetUtcNow() };
             db.Messages.Add(bye);
@@ -180,7 +191,7 @@ public static class MessagingApi
     {
         var db = outbox.DbContext;
         var e164 = phones.Normalise(r.PhoneNumber);
-        var consent = e164 is null ? null : await db.Consents.SingleOrDefaultAsync(c => c.PhoneHash == phones.Hash(e164), ct);
+        var consent = e164 is null ? null : await ConsentForPhoneAsync(db.Consents, phones.Hash(e164), ct);
         if (consent is null) return Results.Text("END " + pack.Ussd["cancelled"][pack.DefaultLanguage], "text/plain");
         var session = await db.UssdSessions.FindAsync([r.SessionId], ct);
         if (session is null)
