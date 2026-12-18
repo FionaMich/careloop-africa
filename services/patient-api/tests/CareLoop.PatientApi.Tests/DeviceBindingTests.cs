@@ -16,7 +16,7 @@ public sealed class DeviceBindingTests(IntegrationFixture fixture)
     {
         var ct = TestContext.Current.CancellationToken;
         using var client = fixture.App.CreateClient();
-        var phone = MarketPack.Load("ke").Phone.ToE164("0700000" + Random.Shared.Next(600, 999))!; // a national-format synthetic number; the pack adds the country code
+        var phone = SyntheticPhone();
         var patientRef = $"binding-{Guid.NewGuid():N}";
 
         var first = await VerifyAsync(client, phone, patientRef, "first phone", ct);
@@ -41,7 +41,7 @@ public sealed class DeviceBindingTests(IntegrationFixture fixture)
     {
         var ct = TestContext.Current.CancellationToken;
         using var client = fixture.App.CreateClient();
-        var phone = MarketPack.Load("ke").Phone.ToE164("0700000" + Random.Shared.Next(600, 999))!;
+        var phone = SyntheticPhone();
         var patientRef = $"helper-{Guid.NewGuid():N}";
         var helper = await VerifyAsync(client, phone, patientRef, "mother's phone", ct);
         var deviceId = helper.GetProperty("deviceId").GetGuid();
@@ -83,5 +83,12 @@ public sealed class DeviceBindingTests(IntegrationFixture fixture)
         var reply = await client.PostAsJsonAsync("/v1/auth/verify", new { phone, code, deviceLabel = label }, ct);
         Assert.Equal(HttpStatusCode.OK, reply.StatusCode);
         return await reply.Content.ReadFromJsonAsync<JsonElement>(ct);
+    }
+
+    /// <summary>A synthetic mobile number in the current pack's national format, in E.164, so the suite runs for every country.</summary>
+    private static string SyntheticPhone()
+    {
+        var rules = MarketPack.Current().Phone;
+        return rules.ToE164(rules.TrunkPrefix + rules.MobilePrefixes.Split('|')[0] + Random.Shared.Next(600, 999).ToString().PadLeft(rules.NationalLength - 1, '0'))!;
     }
 }
