@@ -35,6 +35,7 @@ public sealed class IntegrationFixture : IAsyncLifetime
     public const string Database = "messaging";
     public const string ProbeQueue = "messaging.probe";
     public const string CallbackToken = "test-callback-token";
+    public const string ApproverPhone = "0700000999";
     private const string AppPassword = "app-test";
     private const string MigratorPassword = "migrator-test";
 
@@ -84,6 +85,7 @@ public sealed class IntegrationFixture : IAsyncLifetime
             web.UseSetting("RabbitMq:Uri", rabbitMq.GetConnectionString());
             web.UseSetting("MigrateOnStartup", "true");
             web.UseSetting("AfricasTalking:CallbackToken", CallbackToken);
+            web.UseSetting("Care:ApproverPhone", ApproverPhone);
             web.UseSetting("AfricasTalking:BaseUrl", "http://127.0.0.1:9"); // never reached: tests use a fake handler
             web.ConfigureServices(services =>
             {

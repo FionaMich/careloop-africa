@@ -38,3 +38,16 @@ public static class PatientDeceasedHandler
         }
     }
 }
+
+public static class LoopClosedHandler
+{
+    public const string Rule = "rule: loop closed with evidence";
+
+    /// <summary>A loop closed with evidence earns the patient a proposed airtime thank-you; a person approves it with a code (EC-MSG-016).</summary>
+    public static async Task Handle(LoopClosed m, MessagingDb db, CareDesk desk, CancellationToken ct)
+    {
+        if (!await db.TryClaimAsync(m, nameof(LoopClosedHandler), ct)) return;
+        if (string.IsNullOrWhiteSpace(m.EvidenceRef)) return;
+        await desk.ProposeRewardAsync(m.LoopId, m.PatientRef, RewardKind.Airtime, Rule, ct);
+    }
+}

@@ -19,13 +19,13 @@ public static class AfricasTalkingApi
     public static RouteGroupBuilder MapAfricasTalkingCallbacks(this RouteGroupBuilder v1)
     {
         var at = v1.MapGroup("/gateway/africastalking").AddEndpointFilter(RequireToken).DisableAntiforgery();
-        at.MapPost("/sms", async (HttpRequest req, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, Sender sender, TimeProvider clock, CancellationToken ct) =>
+        at.MapPost("/sms", async (HttpRequest req, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, Sender sender, CareDesk desk, TimeProvider clock, CancellationToken ct) =>
         {
             var form = await req.ReadFormAsync(ct);
             var from = form["from"].ToString();
             var text = form["text"].ToString();
             if (from.Length == 0) return Results.BadRequest();
-            await MessagingApi.Inbound(new InboundSms(from, text), outbox, phones, pack, sender, clock, ct);
+            await MessagingApi.Inbound(new InboundSms(from, text), outbox, phones, pack, sender, desk, clock, ct);
             return Results.Ok();
         });
         at.MapPost("/delivery", async (HttpRequest req, IDbContextOutbox<MessagingDb> outbox, Sender sender, CancellationToken ct) =>
@@ -47,16 +47,49 @@ public static class AfricasTalkingApi
             await outbox.SaveChangesAndFlushMessagesAsync(ct);
             return Results.Ok();
         });
-        at.MapPost("/ussd", async (HttpRequest req, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, TimeProvider clock, CancellationToken ct) =>
+        at.MapPost("/ussd", async (HttpRequest req, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, CareDesk desk, TimeProvider clock, CancellationToken ct) =>
         {
             var form = await req.ReadFormAsync(ct);
             var sessionId = form["sessionId"].ToString();
             var phone = form["phoneNumber"].ToString();
             if (sessionId.Length == 0 || phone.Length == 0) return Results.BadRequest();
-            return await MessagingApi.Ussd(new UssdRequest(sessionId, phone, form["text"].ToString()), outbox, phones, pack, clock, ct);
+            return await MessagingApi.Ussd(new UssdRequest(sessionId, phone, form["text"].ToString()), outbox, phones, pack, desk, clock, ct);
+        });
+        // Airtime: requestId and status (Success or Failed). Mobile data reports by transactionId.
+        at.MapPost("/airtime-status", async (HttpRequest req, CareDesk desk, CancellationToken ct) =>
+        {
+            var form = await req.ReadFormAsync(ct);
+            await desk.ProviderStatusAsync(form["requestId"].ToString(), form["status"].ToString(), ct);
+            return Results.Ok();
+        });
+        at.MapPost("/data-status", async (HttpRequest req, CareDesk desk, CancellationToken ct) =>
+        {
+            var form = await req.ReadFormAsync(ct);
+            var id = form["transactionId"].ToString() is { Length: > 0 } t ? t : form["requestId"].ToString();
+            await desk.ProviderStatusAsync(id, form["status"].ToString(), ct);
+            return Results.Ok();
+        });
+        // Voice: isActive=1 asks what to do (answer with XML); isActive=0 is the end of the call with its duration.
+        at.MapPost("/voice", async (HttpRequest req, MessagingDb db, CareDesk desk, CancellationToken ct) =>
+        {
+            var form = await req.ReadFormAsync(ct);
+            var sessionId = form["sessionId"].ToString();
+            var call = sessionId.Length == 0 ? null : await db.Calls.FirstOrDefaultAsync(c => c.ProviderSessionId == sessionId, ct);
+            if (call is null) return Results.Content(RejectCall, "application/xml");
+            if (form["isActive"] == "1")
+            {
+                call.Status = CallStatus.Connected;
+                await db.SaveChangesAsync(ct);
+                return Results.Content(await desk.VoiceXmlAsync(call, ct), "application/xml");
+            }
+
+            await desk.EndCallAsync(call, int.TryParse(form["durationInSeconds"], out var seconds) ? seconds : 0, ct);
+            return Results.Ok();
         });
         return v1;
     }
+
+    private const string RejectCall = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Reject/></Response>";
 
     private static async ValueTask<object?> RequireToken(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
     {

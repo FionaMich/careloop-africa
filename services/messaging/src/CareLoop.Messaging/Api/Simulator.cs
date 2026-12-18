@@ -1,4 +1,5 @@
 using CareLoop.Markets;
+using CareLoop.Messaging.Domain;
 using CareLoop.Messaging.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,6 +22,33 @@ public static class Simulator
             if (e164 is null) return Results.BadRequest(new { reason = "not a number of this country" });
             var hash = phones.Hash(e164);
             return Results.Ok(await db.Gateway.AsNoTracking().Where(g => g.PhoneHash == hash).OrderBy(g => g.SentAt).Select(g => new { g.Id, g.MessageId, g.Text, g.SentAt, g.Delivered }).ToListAsync(ct));
+        });
+        // Fake voice: the desk's "Call" rings this simulated phone; answering or declining is what Africa's Talking's voice callback would report.
+        app.MapGet("/v1/simulator/call", async (string phone, MessagingDb db, Phones phones, CareDesk desk, CancellationToken ct) =>
+        {
+            var e164 = phones.Normalise(phone);
+            if (e164 is null) return Results.BadRequest();
+            var hash = phones.Hash(e164);
+            var patientRef = await db.Consents.AsNoTracking().Where(c => c.PhoneHash == hash).Select(c => c.PatientRef).FirstOrDefaultAsync(ct);
+            var call = patientRef is null ? null : await db.Calls.AsNoTracking().Where(c => c.PatientRef == patientRef && (c.Status == CallStatus.Ringing || c.Status == CallStatus.Connected)).OrderByDescending(c => c.CalledAt).FirstOrDefaultAsync(ct);
+            if (call is null) return Results.NoContent();
+            var language = await db.Consents.AsNoTracking().Where(c => c.PatientRef == patientRef).Select(c => c.Language).FirstAsync(ct);
+            return Results.Ok(new { call.Id, status = call.Status.ToString(), greeting = desk.Greeting(language) });
+        });
+        app.MapPost("/v1/simulator/call/{id:guid}/answer", async (Guid id, MessagingDb db, CancellationToken ct) =>
+        {
+            var call = await db.Calls.SingleOrDefaultAsync(c => c.Id == id && c.Status == CallStatus.Ringing, ct);
+            if (call is null) return Results.NotFound();
+            call.Status = CallStatus.Connected;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok();
+        });
+        app.MapPost("/v1/simulator/call/{id:guid}/decline", async (Guid id, MessagingDb db, CareDesk desk, CancellationToken ct) =>
+        {
+            var call = await db.Calls.SingleOrDefaultAsync(c => c.Id == id, ct);
+            if (call is null) return Results.NotFound();
+            await desk.EndCallAsync(call, 0, ct);
+            return Results.Ok();
         });
         app.MapGet("/v1/simulator/market", (MarketPack pack) => Results.Ok(new { pack.Code, pack.Country, pack.UssdCode, pack.Languages, pack.DefaultLanguage, stopWords = pack.Ussd["stop-word"] }));
     }
@@ -55,6 +83,10 @@ public static class Simulator
         .ghost{background:transparent!important;color:var(--ink)!important;border:1px solid var(--line-2)!important}.ghost:hover{background:rgba(30,35,64,.05)!important}
         .ussd{position:absolute;inset:0;background:rgba(14,16,32,.55);display:none;align-items:center;justify-content:center;padding:20px}.ussd.on{display:flex}
         .ussd .box{background:var(--surface);border-radius:16px;padding:16px;width:100%;box-shadow:0 20px 40px rgba(0,0,0,.3)}.ussd .box .code{font-size:12px;color:var(--ink-3);margin-bottom:8px}#ussdText{white-space:pre-wrap;font-size:15px;line-height:1.5;margin-bottom:12px}
+        .call{position:absolute;inset:0;background:#14182E;color:#F7F1E8;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:72px 24px 48px;text-align:center}.call.on{display:flex}
+        .call .who{font-size:13px;opacity:.7}.call h3{margin:8px 0 4px;font-size:26px;font-weight:600}.call .sub{font-size:14px;opacity:.75}.call .say{margin-top:24px;font-size:15px;line-height:1.5;max-width:28ch;opacity:.92}
+        .call .ring{width:96px;height:96px;border-radius:50%;background:rgba(247,241,232,.08);display:grid;place-items:center;margin:0 auto}.call .ring i{width:56px;height:56px;border-radius:50%;background:rgba(247,241,232,.14);display:block}
+        .call .acts{display:flex;gap:48px}.call .acts button{width:64px;height:64px;border-radius:50%;border:0;color:#fff;font-weight:600;font-size:12px}.call .acts .no{background:#B23A2A}.call .acts .yes{background:#2F6B4F}
         .panel{display:grid;gap:24px}.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}
         .card h2{margin:0 0 12px;font-size:12px;font-weight:500;color:var(--ink-3)}.card label{display:block;font-size:13px;color:var(--ink-2);margin-bottom:6px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
         #phone{max-width:220px;flex:none}
@@ -71,6 +103,7 @@ public static class Simulator
           <div class="inbox" id="inbox"></div>
           <div class="quick"><button data-q="1">1</button><button data-q="2">2</button><button data-q="3">3</button><button data-q="STOP" id="stopBtn">STOP</button></div>
           <div class="reply"><input id="text" placeholder="Reply by SMS" aria-label="Reply by SMS"><button id="send">Send</button></div>
+          <div class="call" id="call"><div><div class="who">Incoming call</div><h3>Clinic</h3><div class="sub" id="callState">Ringing</div><div class="say" id="callSay"></div></div><div class="ring"><i></i></div><div class="acts"><button class="no" id="callNo">Decline</button><button class="yes" id="callYes">Answer</button></div></div>
           <div class="ussd" id="ussd"><div class="box"><div class="code" id="ussdCode">USSD</div><div id="ussdText"></div><div class="reply" style="padding:0"><input id="ussdIn" placeholder="Choice" aria-label="USSD choice"><button id="ussdSend">Send</button><button id="ussdEnd" class="ghost">Cancel</button></div></div></div>
         </div></div>
         <div class="panel">
@@ -96,6 +129,10 @@ public static class Simulator
         $('#send').onclick=()=>{const text=$('#text').value.trim();if(!text)return;$('#text').value='';sendSms(text);};for(const b of document.querySelectorAll('.quick button'))b.onclick=()=>sendSms(b.dataset.q);
         async function ussd(path){const r=await fetch(base+'/v1/ussd',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({sessionId:sid,phoneNumber:$('#phone').value.trim(),text:path})});const t=await r.text();$('#ussdText').textContent=t.replace(/^(CON|END) /,'');$('#ussd').classList.add('on');if(t.startsWith('END')){$('#ussdIn').style.display='none';$('#ussdSend').style.display='none';setTimeout(()=>{$('#ussd').classList.remove('on');},3500);}else{$('#ussdIn').style.display='';$('#ussdSend').style.display='';$('#ussdIn').focus();}}
         let path='';$('#dial').onclick=()=>{sid='sim-'+Date.now();path='';ussd('');};$('#ussdSend').onclick=()=>{const c=$('#ussdIn').value.trim();$('#ussdIn').value='';path=path?path+'*'+c:c;ussd(path);};$('#ussdEnd').onclick=()=>$('#ussd').classList.remove('on');
+        let call=null,talk=0,talkT=null;async function ring(){const p=$('#phone').value.trim();if(!p)return;const r=await fetch(base+'/v1/simulator/call?phone='+encodeURIComponent(p));if(r.status!==200){if(call){clearInterval(talkT);talkT=null;call=null;$('#call').classList.remove('on');setTimeout(inbox,600);}return;}const c=await r.json();if(call&&call.id===c.id&&talkT)return;call=c;$('#call').classList.add('on');$('#callSay').textContent='';$('#callState').textContent=c.status==='Connected'?'Connected':'Ringing';$('#callYes').style.display='';}
+        $('#callYes').onclick=async()=>{if(!call)return;await fetch(base+'/v1/simulator/call/'+call.id+'/answer',{method:'POST'});$('#callYes').style.display='none';$('#callSay').textContent=call.greeting;talk=0;talkT=setInterval(()=>{talk++;$('#callState').textContent='Connected · '+Math.floor(talk/60)+':'+String(talk%60).padStart(2,'0');},1000);};
+        $('#callNo').onclick=async()=>{if(!call)return;const id=call.id;clearInterval(talkT);if(talkT){talkT=null;await fetch(base+'/v1/care/calls/'+id+'/end',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({seconds:talk})});}else{await fetch(base+'/v1/simulator/call/'+id+'/decline',{method:'POST'});}call=null;$('#call').classList.remove('on');setTimeout(inbox,600);};
+        setInterval(ring,2000);
         $('#refresh').onclick=inbox;$('#phone').onchange=inbox;setInterval(inbox,4000);const tick=()=>$('#clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});tick();setInterval(tick,1000);load();
         </script></body></html>
         """;

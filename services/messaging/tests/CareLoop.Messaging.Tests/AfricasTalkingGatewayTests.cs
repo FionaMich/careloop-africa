@@ -76,6 +76,53 @@ public sealed class AfricasTalkingGatewayTests
         Assert.True(new AfricasTalkingOptions { ApiKey = "k" }.Enabled);
     }
 
+    [Fact, Trait("Category", "EdgeCase")]
+    public async Task EC_MSG_022_airtime_data_and_voice_requests_match_the_documented_shapes_and_airtime_carries_an_idempotency_key()
+    {
+        var seen = new List<(HttpRequestMessage Request, string Body)>();
+        var gateway = Gateway(new AfricasTalkingOptions { ApiKey = "sandbox-key", VoiceNumber = "+200000000100", AgentNumber = "+200000000200" }, async req =>
+        {
+            seen.Add((req, await req.Content!.ReadAsStringAsync()));
+            return req.RequestUri!.AbsolutePath switch
+            {
+                "/version1/airtime/send" => Json("""{"numSent":1,"totalAmount":"KES 50.0000","responses":[{"phoneNumber":"+200000000001","amount":"KES 50.0000","status":"Sent","requestId":"ATQid_1","errorMessage":"None"}],"errorMessage":"None"}"""),
+                "/mobile/data/request" => Json("""{"entries":[{"phoneNumber":"+200000000001","provider":"Safaricom","status":"Queued","transactionId":"ATPid_1","value":"KES 10.0000"}]}"""),
+                _ => Json("""{"entries":[{"phoneNumber":"+200000000001","status":"Queued","sessionId":"ATVId_1"}],"errorMessage":"None"}"""),
+            };
+        });
+        var ct = TestContext.Current.CancellationToken;
+
+        var airtime = await gateway.SendAirtimeAsync(Number, "KES 50.00", "reward-1", ct);
+        var data = await gateway.RequestDataAsync(Number, 50, "Day", "reward-2", ct);
+        var call = await gateway.CallAsync(Number, "call-1", ct);
+
+        Assert.Equal((true, "ATQid_1"), (airtime.Accepted, airtime.ProviderMessageId));
+        Assert.Equal((true, "ATPid_1"), (data.Accepted, data.ProviderMessageId));
+        Assert.Equal((true, "ATVId_1"), (call.Accepted, call.ProviderMessageId));
+        var (a, aBody) = seen[0];
+        Assert.Equal("api.sandbox.africastalking.com", a.RequestUri!.Host);
+        Assert.Equal("reward-1", a.Headers.GetValues("Idempotency-Key").Single());
+        Assert.Contains("\"amount\":\"KES 50.00\"", aBody);
+        Assert.Contains("\"username\":\"sandbox\"", aBody);
+        var (d, dBody) = seen[1];
+        Assert.Equal("bundles.sandbox.africastalking.com", d.RequestUri!.Host);
+        Assert.Contains("\"unit\":\"MB\"", dBody);
+        Assert.Contains("\"validity\":\"Day\"", dBody);
+        var (v, vBody) = seen[2];
+        Assert.Equal(("voice.africastalking.com", "/call"), (v.RequestUri!.Host, v.RequestUri.AbsolutePath));
+        Assert.Contains("from=%2B200000000100", vBody);
+        Assert.All(seen, s => Assert.Equal("sandbox-key", s.Request.Headers.GetValues("apiKey").Single()));
+    }
+
+    [Fact]
+    public async Task a_failed_airtime_send_is_reported_with_the_provider_reason_and_no_request_id()
+    {
+        var gateway = Gateway(new AfricasTalkingOptions { ApiKey = "k" }, _ => Task.FromResult(Json("""{"numSent":0,"responses":[{"phoneNumber":"+200000000001","status":"Failed","requestId":"None","errorMessage":"Insufficient Credit"}],"errorMessage":"None"}""")));
+        var result = await gateway.SendAirtimeAsync(Number, "KES 50.00", "reward-3", TestContext.Current.CancellationToken);
+        Assert.False(result.Accepted);
+        Assert.Equal("Insufficient Credit", result.Status);
+    }
+
     internal static AfricasTalkingGateway Gateway(AfricasTalkingOptions options, Func<HttpRequestMessage, Task<HttpResponseMessage>> answer, ILogger<AfricasTalkingGateway>? logger = null) =>
         new(new HttpClient(new StubHandler(answer)), Options.Create(options), logger ?? NullLogger<AfricasTalkingGateway>.Instance);
 

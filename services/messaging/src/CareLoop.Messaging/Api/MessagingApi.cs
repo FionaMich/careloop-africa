@@ -9,8 +9,8 @@ using Wolverine.EntityFrameworkCore;
 
 namespace CareLoop.Messaging.Api;
 
-public sealed record ConsentRequest(string Phone, string? Language, bool DisclosureRecorded, int? BirthYear);
-public sealed record ConsentView(string PatientRef, string Status, string Language, bool DisclosureRecorded, DateTimeOffset UpdatedAt);
+public sealed record ConsentRequest(string Phone, string? Language, bool DisclosureRecorded, int? BirthYear, bool CampaignsAllowed = false);
+public sealed record ConsentView(string PatientRef, string Status, string Language, bool DisclosureRecorded, bool CampaignsAllowed, DateTimeOffset UpdatedAt);
 public sealed record InboundSms(string From, string Text);
 public sealed record Receipt(Guid MessageId, bool Delivered);
 public sealed record UssdRequest(string SessionId, string PhoneNumber, string Text);
@@ -55,10 +55,11 @@ public static class MessagingApi
         v1.MapPost("/gateway/inbound", Inbound);
         v1.MapPost("/ussd", Ussd);
         v1.MapAfricasTalkingCallbacks();
+        v1.MapCareApi();
         return v1;
     }
 
-    private static ConsentView View(Consent c) => new(c.PatientRef, c.Status.ToString(), c.Language, c.DisclosureRecorded, c.UpdatedAt);
+    private static ConsentView View(Consent c) => new(c.PatientRef, c.Status.ToString(), c.Language, c.DisclosureRecorded, c.CampaignsAllowed, c.UpdatedAt);
 
     /// <summary>Records or changes a number. A changed number waits for the facility to confirm it (EC-MSG-05).</summary>
     private static async Task<IResult> PutConsent(string patientRef, ConsentRequest r, MessagingDb db, Phones phones, MarketPack pack, IDbContextOutbox<MessagingDb> outbox, Sender sender, TimeProvider clock, CancellationToken ct)
@@ -84,6 +85,7 @@ public static class MessagingApi
 
         consent.DisclosureRecorded = r.DisclosureRecorded;
         consent.BirthYear = r.BirthYear;
+        consent.CampaignsAllowed = r.CampaignsAllowed;
         consent.UpdatedAt = now;
         if (isNew)
         {
@@ -113,7 +115,7 @@ public static class MessagingApi
     }
 
     /// <summary>An SMS from the patient: a stop word withdraws consent at once (EC-MSG-02); digits drive the same menu as USSD.</summary>
-    internal static async Task<IResult> Inbound(InboundSms sms, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, Sender sender, TimeProvider clock, CancellationToken ct)
+    internal static async Task<IResult> Inbound(InboundSms sms, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, Sender sender, CareDesk desk, TimeProvider clock, CancellationToken ct)
     {
         var db = outbox.DbContext;
         var e164 = phones.Normalise(sms.From);
@@ -134,11 +136,22 @@ public static class MessagingApi
             return Results.Accepted();
         }
 
+        if (!CareDesk.IsMenuInput(text))
+        {
+            // Words, not menu digits: the patient is writing to the desk (customer care by SMS).
+            await desk.ReceiveChatAsync(consent, text, ct);
+            await outbox.SaveChangesAndFlushMessagesAsync(ct);
+            return Results.Accepted();
+        }
+
         var reply = await DriveMenuAsync(db, pack, consent, $"sms:{consent.PhoneHash}", text, clock, ct);
-        if (reply.Choice is not null && await LatestLoopAsync(db, consent.PatientRef, ct) is { } loopId)
+        var latest = reply.Choice is null ? null : await LatestLoopAsync(db, consent.PatientRef, ct);
+        if (reply.Choice is not null && latest is { } loopId)
         {
             await outbox.PublishAsync(new PatientReplied(loopId, consent.PatientRef, reply.Choice, reply.Day, Sender.Channel));
         }
+
+        if (reply.Choice == "CallMeBack") await desk.QueueCallAsync(consent.PatientRef, latest, Sender.Channel, ct);
 
         var answer = new Message { PatientRef = consent.PatientRef, TemplateKey = "menu-reply", Language = consent.Language, Channel = Sender.Channel, Status = MessageStatus.Queued, CreatedAt = clock.GetUtcNow() };
         db.Messages.Add(answer);
@@ -148,22 +161,22 @@ public static class MessagingApi
     }
 
     /// <summary>Africa's Talking shape: the text is the whole path so far ("2*1*1"). CON continues, END finishes.</summary>
-    internal static async Task<IResult> Ussd(UssdRequest r, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, TimeProvider clock, CancellationToken ct)
+    internal static async Task<IResult> Ussd(UssdRequest r, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, CareDesk desk, TimeProvider clock, CancellationToken ct)
     {
         try
         {
-            return await UssdOnce(r, outbox, phones, pack, clock, ct);
+            return await UssdOnce(r, outbox, phones, pack, desk, clock, ct);
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // Two steps of one new session arrived at once and both tried to insert it (EC-MSG-011). The path is the whole
             // menu so far, so the request that lost the insert is simply answered again against the row that won.
             outbox.DbContext.ChangeTracker.Clear();
-            return await UssdOnce(r, outbox, phones, pack, clock, ct);
+            return await UssdOnce(r, outbox, phones, pack, desk, clock, ct);
         }
     }
 
-    private static async Task<IResult> UssdOnce(UssdRequest r, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> UssdOnce(UssdRequest r, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, CareDesk desk, TimeProvider clock, CancellationToken ct)
     {
         var db = outbox.DbContext;
         var e164 = phones.Normalise(r.PhoneNumber);
@@ -181,10 +194,13 @@ public static class MessagingApi
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), pack.Zone).Date);
         var reply = Menu.Answer(pack, consent.Language, r.Text, today, null);
         session.Ended = !reply.Continue;
-        if (reply.Choice is not null && await LatestLoopAsync(db, consent.PatientRef, ct) is { } loopId)
+        var latest = reply.Choice is null ? null : await LatestLoopAsync(db, consent.PatientRef, ct);
+        if (reply.Choice is not null && latest is { } loopId)
         {
             await outbox.PublishAsync(new PatientReplied(loopId, consent.PatientRef, reply.Choice, reply.Day, "ussd"));
         }
+
+        if (reply.Choice == "CallMeBack") await desk.QueueCallAsync(consent.PatientRef, latest, "ussd", ct);
 
         await outbox.SaveChangesAndFlushMessagesAsync(ct);
         return Results.Text((reply.Continue ? "CON " : "END ") + reply.Text, "text/plain; charset=utf-8");

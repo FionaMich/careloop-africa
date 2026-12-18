@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using CareLoop.Messaging.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +25,19 @@ public sealed class AfricasTalkingOptions
     /// <summary>Africa's Talking does not sign callbacks, so each callback URL carries this token and nothing is accepted without it.</summary>
     public string? CallbackToken { get; set; }
 
+    /// <summary>Mobile data has its own host. The sandbox host is the default, like SMS.</summary>
+    public string BundlesBaseUrl { get; set; } = "https://bundles.sandbox.africastalking.com";
+    /// <summary>The data product created in the Africa's Talking dashboard (Mobile Data, Products).</summary>
+    public string DataProductName { get; set; } = "CareLoop thanks";
+    /// <summary>Voice: Africa's Talking documents only the live host; calls stay off until a virtual number is set.</summary>
+    public string VoiceBaseUrl { get; set; } = "https://voice.africastalking.com";
+    /// <summary>The clinic's Africa's Talking virtual number that places the call.</summary>
+    public string? VoiceNumber { get; set; }
+    /// <summary>The desk phone the call is bridged to once the patient answers.</summary>
+    public string? AgentNumber { get; set; }
+
     public bool Enabled => !string.IsNullOrWhiteSpace(ApiKey);
+    public bool VoiceEnabled => Enabled && !string.IsNullOrWhiteSpace(VoiceNumber) && !string.IsNullOrWhiteSpace(AgentNumber);
 }
 
 public sealed record GatewaySendResult(bool Accepted, string? ProviderMessageId, string Status);
@@ -63,6 +76,74 @@ public sealed class AfricasTalkingGateway(HttpClient http, IOptions<AfricasTalki
         var id = recipient.TryGetProperty("messageId", out var mid) ? mid.GetString() : null;
         return new GatewaySendResult(code is 100 or 101 or 102, id, status);
     }
+
+    /// <summary>POST /version1/airtime/send. The Idempotency-Key is the reward id, so a retry inside five minutes never pays twice.</summary>
+    public async Task<GatewaySendResult> SendAirtimeAsync(string e164, string amount, string idempotencyKey, CancellationToken ct)
+    {
+        var body = new { username = o.Username, recipients = new[] { new { phoneNumber = e164, amount } }, maxNumRetry = 2 };
+        using var doc = await PostJsonAsync(new Uri(new Uri(o.BaseUrl), "/version1/airtime/send"), body, idempotencyKey, ct);
+        if (doc is null) return new GatewaySendResult(false, null, "http-error");
+        var first = doc.RootElement.TryGetProperty("responses", out var rs) ? rs.EnumerateArray().FirstOrDefault() : default;
+        if (first.ValueKind != JsonValueKind.Object) return new GatewaySendResult(false, null, Text(doc.RootElement, "errorMessage") ?? "no-response");
+        var status = Text(first, "status") ?? "";
+        return new GatewaySendResult(status == "Sent", Text(first, "requestId"), status == "Sent" ? status : Text(first, "errorMessage") ?? status);
+    }
+
+    /// <summary>POST /mobile/data/request on the bundles host: a data bundle in megabytes with a validity such as "Day".</summary>
+    public async Task<GatewaySendResult> RequestDataAsync(string e164, int megabytes, string validity, string idempotencyKey, CancellationToken ct)
+    {
+        var body = new
+        {
+            username = o.Username,
+            productName = o.DataProductName,
+            recipients = new[] { new { phoneNumber = e164, quantity = megabytes, unit = "MB", validity, metadata = new { reward = idempotencyKey } } },
+        };
+        using var doc = await PostJsonAsync(new Uri(new Uri(o.BundlesBaseUrl), "/mobile/data/request"), body, idempotencyKey, ct);
+        if (doc is null) return new GatewaySendResult(false, null, "http-error");
+        var first = doc.RootElement.TryGetProperty("entries", out var es) ? es.EnumerateArray().FirstOrDefault() : default;
+        if (first.ValueKind != JsonValueKind.Object) return new GatewaySendResult(false, null, "no-entry");
+        var status = Text(first, "status") ?? "";
+        return new GatewaySendResult(status is "Queued" or "Success", Text(first, "transactionId"), status);
+    }
+
+    /// <summary>POST /call on the voice host: rings the patient from the clinic's virtual number. What is said comes from the voice callback.</summary>
+    public async Task<GatewaySendResult> CallAsync(string e164, string clientRequestId, CancellationToken ct)
+    {
+        var form = new Dictionary<string, string> { ["username"] = o.Username, ["from"] = o.VoiceNumber ?? "", ["to"] = e164, ["clientRequestId"] = clientRequestId };
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(o.VoiceBaseUrl), "/call")) { Content = new FormUrlEncodedContent(form) };
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.TryAddWithoutValidation("apiKey", o.ApiKey);
+        using var response = await http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            logger.LogWarning("Africa's Talking refused a call with HTTP {Status}", (int)response.StatusCode);
+            return new GatewaySendResult(false, null, $"http-{(int)response.StatusCode}");
+        }
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        var first = doc.RootElement.TryGetProperty("entries", out var es) ? es.EnumerateArray().FirstOrDefault() : default;
+        if (first.ValueKind != JsonValueKind.Object) return new GatewaySendResult(false, null, Text(doc.RootElement, "errorMessage") ?? "no-entry");
+        var status = Text(first, "status") ?? "";
+        return new GatewaySendResult(status == "Queued", Text(first, "sessionId"), status);
+    }
+
+    private async Task<JsonDocument?> PostJsonAsync(Uri uri, object body, string idempotencyKey, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = JsonContent.Create(body) };
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.TryAddWithoutValidation("apiKey", o.ApiKey);
+        request.Headers.TryAddWithoutValidation("Idempotency-Key", idempotencyKey);
+        using var response = await http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            logger.LogWarning("Africa's Talking refused {Path} with HTTP {Status}", uri.AbsolutePath, (int)response.StatusCode);
+            return null;
+        }
+
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+    }
+
+    private static string? Text(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }
 
 /// <summary>
@@ -101,15 +182,15 @@ public sealed class GatewayDispatcher(IServiceScopeFactory scopes, IOptions<Afri
         var accepted = 0;
         foreach (var row in pending)
         {
-            var consent = await db.Consents.AsNoTracking().FirstOrDefaultAsync(c => c.PhoneHash == row.PhoneHash, ct);
+            var encrypted = row.PhoneEncrypted ?? (await db.Consents.AsNoTracking().FirstOrDefaultAsync(c => c.PhoneHash == row.PhoneHash, ct))?.PhoneEncrypted;
             row.SendAttempts++;
-            if (consent is null)
+            if (encrypted is null)
             {
                 row.ProviderStatus = "no-consent-row";
                 continue;
             }
 
-            var result = await gateway.SendAsync(phones.Unprotect(consent.PhoneEncrypted), row.Text, ct);
+            var result = await gateway.SendAsync(phones.Unprotect(encrypted), row.Text, ct);
             row.ProviderStatus = result.Status;
             if (result.Accepted)
             {

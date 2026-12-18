@@ -20,6 +20,8 @@ public sealed class Consent
     /// <summary>For an adolescent or anyone sharing a phone: the clinic recorded that the phone holder may see clinic messages (EC-MSG-06).</summary>
     public bool DisclosureRecorded { get; set; }
     public int? BirthYear { get; set; }
+    /// <summary>A separate yes for clinic-wide campaigns (health days, late hours). Reminders about the patient's own care do not need it.</summary>
+    public bool CampaignsAllowed { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
     public static string Hash(string e164, string pepper) => Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(pepper), Encoding.UTF8.GetBytes(e164)));
@@ -55,6 +57,8 @@ public sealed class GatewayOutbox
     public string? ProviderMessageId { get; set; }
     public string? ProviderStatus { get; set; }
     public int SendAttempts { get; set; }
+    /// <summary>Only for staff numbers, which have no consent row: an approver's one-time code. Patient rows read the number from their consent.</summary>
+    public string? PhoneEncrypted { get; init; }
 }
 
 /// <summary>A USSD session. Nothing about the loop changes until the final confirmation step (EC-MSG-04).</summary>

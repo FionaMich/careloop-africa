@@ -14,7 +14,8 @@ public sealed class Sender(MessagingDb db, MarketPack pack, TimeProvider clock, 
 {
     public const string Channel = "sms";
 
-    public async Task<ContactAttempted> SendAsync(Guid? loopId, string patientRef, string templateKey, IReadOnlyDictionary<string, string> args, CancellationToken ct)
+    /// <param name="staffText">A desk reply typed by a person instead of a template; it meets the same consent rules and the same deny list.</param>
+    public async Task<ContactAttempted> SendAsync(Guid? loopId, string patientRef, string templateKey, IReadOnlyDictionary<string, string> args, CancellationToken ct, string? staffText = null)
     {
         var now = clock.GetUtcNow();
         // A consent added in this unit of work is not in the database yet; look at the tracked rows first so a first-time welcome is not refused.
@@ -39,7 +40,7 @@ public sealed class Sender(MessagingDb db, MarketPack pack, TimeProvider clock, 
         string text;
         try
         {
-            text = pack.Render(templateKey, message.Language, args);
+            text = staffText ?? pack.Render(templateKey, message.Language, args);
         }
         catch (Exception e) when (e is KeyNotFoundException or ArgumentException)
         {
