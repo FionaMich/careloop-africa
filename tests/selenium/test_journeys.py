@@ -17,7 +17,7 @@ def test_page_renders_a_full_screen_of_synthetic_data(browser, path):
     assert not [e["message"] for e in d.get_log("browser") if e["level"] == "SEVERE" and "favicon" not in e["message"]], "a clean console"
 
 
-def test_ussd_menu_answers_in_kiswahili_without_naming_a_condition(browser):
+def test_ussd_menu_reaches_the_next_visit_without_naming_a_condition(browser):
     d = browser("/simulator")
     phone = d.find_element(By.ID, "phone")
     phone.clear()

@@ -19,7 +19,7 @@ Status: built on 16 December 2026 in one working day with Claude Code, following
 
 ## See it move
 
-Fourteen silent GIFs, each a real recording of the running stack on 18 December 2026 (synthetic data), framed by Remotion. Each runs one to two and a half minutes and loops. Made with `scripts/record.mjs`, which screencasts a scripted journey through the Chrome DevTools Protocol from a plan in `scripts/gif-plans/`, so every one can be remade after a change. Step 22 under "How this was built" describes each one and the tool it shows. A GIF over a few megabytes can take a moment to start on GitHub.
+Sixteen silent GIFs, each a real recording of the running stack on 18 December 2026 (synthetic data), framed by Remotion. Each runs one to two and a half minutes and loops. Made with `scripts/record.mjs`, which screencasts a scripted journey through the Chrome DevTools Protocol from a plan in `scripts/gif-plans/`, so every one can be remade after a change. Step 22 under "How this was built" describes each one and the tool it shows. A GIF over a few megabytes can take a moment to start on GitHub.
 
 **Which country each GIF shows.** Every GIF was recorded on the Kenya pack (`MARKET=ke`), so the patient screens are in Kiswahili or English and the numbers are Kenyan. The journeys behind them are not Kenya-only: the server-side tests behind them (sign-in codes, device binding and remote wipe, the USSD menu and SMS replies, the loop rules that fill the worklist, the helper's danger path and the AI budget, the scribe's grounding guard, the care desk) run in CI for South Africa and Nigeria too and pass. The app's own lock and PIN tests are Jest tests that do not depend on the country, as the table under Testing shows. A recording per country would show the same screens in isiZulu or Yoruba; the stack runs one country at a time (`make up MARKET=za`), and on this laptop's disk a second full stack is a day's work, so those recordings are future work rather than claimed.
 
@@ -52,6 +52,10 @@ Fourteen silent GIFs, each a real recording of the running stack on 18 December 
 ![The AI ledger: every model call with tokens, cost and latency by use case and model, today against the daily cap and all time, the model roles and the rate table](.github/readme/gifs/ai-ledger.gif)
 
 ![The care desk: a health-day campaign drafted by one nurse, her own approval refused, a second person approving with a six-digit code sent by SMS so the campaign reaches the three patients who said yes, a KES 50 airtime thank-you approved the same way against the daily cap, a call-back dialled and ended, and an SMS reply naming a test refused by the deny list before a plain reply goes through](.github/readme/gifs/care.gif)
+
+| Browser QA with Playwright | Playwright and Selenium |
+| --- | --- |
+| ![Playwright's HTML report from make test-web: 19 tests green, the drafter-refusal test opened with its steps, screenshot and video, then its trace with a snapshot before and after each action and the network tab filtered to the approval POST that came back 409](.github/readme/gifs/qa-report.gif) | ![A terminal typing back the real runs: 19 Playwright tests passed in 1.6 minutes, then 9 Selenium WebDriver tests passed on the same Chromium](.github/readme/gifs/qa-terminal.gif) |
 
 ## Platforms and what CareLoop Africa builds on each
 
@@ -127,6 +131,7 @@ The threat model, the trust boundaries, the network layout and the eight things 
 | `make eval` | The summary guard over the 14-line golden set: every advising, ungrounded, double-cited or injected line dropped, every grounded line kept. |
 | `make test-mobile` | The patient app's ten Jest tests: red-flag bands, the offline outbox, PIN lock and wipe after ten wrong tries, server-wins merge, no forbidden word in any string. |
 | `make test-o3` | The OpenMRS 3 module's logic: worklist order, deadline wording, loop descriptions by rule and value, no close as Seen or Transferred without evidence (`EC_LOOP_03`), URL encoding. |
+| `make test-web` | Browser QA against the running stack: 19 Playwright tests, then 9 Selenium WebDriver tests on the same Chromium. Every web page renders a full screen with a clean console, no staff page shows a phone number, the worklist filters add up, the care desk refuses a drafter's own approval and a reply that names a test, the USSD menu names no condition, a danger sign skips the model, and the gateway refuses a burst with 429. Needs `make up && make seed`; `make test-e2e` runs it too. |
 | `make test-all` | All of the above, as CI runs it. `make chaos`, `make load` and `make test-contract` print that they are not built and exit cleanly rather than claim tests that do not exist. |
 
 **Every country, every push.** CI runs the whole .NET suite three times, once per country pack, as three parallel jobs, and the container images are published only when all three pass. Run 50326564791 (commit 0aa17e9, 18 December 2026):
@@ -148,6 +153,47 @@ The personas: **Wanjiku** (Nyeri, 182/112 measured at home by her promoter, basi
 ![Terminal: the patient app's Jest run with 5 suites and 10 tests passed, then tsc --noEmit with no type errors](.github/readme/09-mobile-app/jest-and-tsc.jpg)
 
 ![Terminal: the OpenMRS 3 module's five logic tests pass under node --test, then the design-token contrast test passes all seven WCAG AA checks](.github/readme/07-o3-open-loops-panel/o3-and-token-tests.jpg)
+
+### Browser QA: Playwright and Selenium
+
+The .NET suites prove each service's rules. These two suites prove what a nurse and a patient actually see, in a real browser, through the real gateway, against the running stack with seeded synthetic data. Both are in `tests/`, both run with `make test-web`, and both drive Chromium 160 (Playwright its headless shell, Selenium the full browser through chromedriver), so a difference between them is almost always a difference in the tool.
+
+| Suite | Where | Tests | What it adds |
+| --- | --- | --- | --- |
+| Playwright Test 1.66, TypeScript | `tests/web/specs/` | 19 in 7 files | Web-first assertions that wait on their own, and a trace, a video and a screenshot of every test in an HTML report. Proves the journeys: the care desk, the helper, the phone simulator, the worklist filters and the gateway's limit |
+| Selenium WebDriver 4.38, Python and pytest | `tests/selenium/` | 9 | The W3C WebDriver standard, the protocol a Selenium Grid or a cloud device farm speaks, so the same tests can later run on other browsers. Reads the browser's own console log, and types with the keyboard as a person would |
+
+What the Playwright tests prove, by file:
+
+| File | Tests | The behaviour |
+| --- | --- | --- |
+| `pages.spec.ts` | 9 | `/worklist`, `/care`, `/simulator`, `/helper`, `/scribe` and `/ai` each render more than 80 words of synthetic data with no script error and no failed request in the console. `/worklist`, `/care` and `/ai` never show a number in E.164 form |
+| `care.spec.ts` | 3 | The nurse who drafted a campaign is refused when she approves it (must-refuse), then her draft is rejected so the desk is left clean. A chat reply naming a viral load test is stopped by the deny list and never joins the thread; a plain reply goes through. The delivery log has exactly the columns When, Patient, Template, Language, Status and Provider, and no number or condition word in it |
+| `worklist.spec.ts` | 4 | Each owner filter shows only patients with a loop that owner holds, and the loop rows left on screen equal the count on its chip. The late filter shows only loops past their first-contact deadline |
+| `simulator.spec.ts` | 1 | A basic phone dials the USSD code, chooses 1, and neither screen names a condition, a medicine or a result |
+| `helper.spec.ts` | 1 | A chest-pain message comes back as an emergency answered by `rules`, not by a model, and the emergency card shows. No credit is spent |
+| `z-rate-limit.spec.ts` | 1 | 130 requests at once from one address: some come back 429, none come back anything else, and `/health/live` still answers. It runs last because it spends the address's minute |
+
+The Selenium tests repeat the six page checks through WebDriver's console log, and three journeys with the keyboard: the USSD menu to the next visit with no condition named, the Nurse filter hiding every card without a nurse loop, and a danger sign typed and sent with Enter.
+
+**What the suites found on their first runs.**
+
+1. **A 404 on every load of the care desk and the phone simulator.** Selenium's console check failed where Playwright's page-error check had passed: both pages first called `/v1/...` at the root, which the gateway does not route, and only then retried under `/messaging`. The pages now try the gateway path first (commit f9664cb), and Playwright's page check now fails on console errors too, so the two tools agree.
+2. **The gateway's limit is tight for a real clinic.** The gateway allows 100 requests a minute from one address. One care desk tab left open polls six endpoints every five seconds, 72 requests a minute, and every click adds seven more. Two nurses behind one clinic router would already see 429s. The suites pace themselves under the limit (`specs/fixtures.ts`, and a wait in `conftest.py`) instead of raising it, because the limit is a security control and changing it is Fiona's decision. The options are a higher limit per address, or a limit per signed-in user once staff sign in.
+3. **Two of my own test assumptions were wrong.** The worklist's Community chip counts loops (286), while the filter leaves one card per patient (35), so the first version of the filter test compared loops with cards. And the first Selenium USSD test was named "in Kiswahili", but it never checked the language, and its screenshot showed the reply in English, because that synthetic phone's consent language is English. It is now named for what it proves.
+4. **The USSD next-visit reply still reads "Your next visit: -."** when no visit is booked (`Menu.cs`), as the Selenium screenshot below shows. The fix needs a new sentence in all twelve languages of the three packs, and patient-facing wording changes only with Fiona's and a speaker's approval, so it stays open.
+
+**What runs where.** The browser suites need the whole stack up, OpenMRS included, so they run on the laptop with `make test-web` and not yet in CI. CI runs the .NET suites for all three countries on every push. The two browser runs above were on the Kenya pack, on 18 December 2026: Playwright 19 of 19 in 1.6 minutes, Selenium 9 of 9. Both reports stay local (`tests/web/playwright-report/`, `tests/selenium/results/`), and `npx playwright show-report` opens the HTML one.
+
+![Playwright's HTML report: 19 passed, 0 failed, grouped by file, each test with its time, its video and a View Trace link](.github/readme/26-qa/playwright-report.jpg)
+
+![One Playwright test opened: the twelve steps of the drafter-refusal test with each locator and time, the final screenshot of the care desk with the rejected draft, the trace and the video](.github/readme/26-qa/playwright-test.jpg)
+
+![The Playwright trace viewer on the same test: the action list on the left, a film strip of the page along the top, the DOM snapshot of the care desk at the moment the test checks the campaigns table, and the call details below](.github/readme/26-qa/playwright-trace.jpg)
+
+| Selenium: the USSD menu | Selenium: the Nurse filter | Selenium: a danger sign |
+| --- | --- | --- |
+| ![Selenium's final screenshot of the phone simulator: the USSD screen reads "Your next visit: -." for a phone with no visit booked, the known gap above](.github/readme/26-qa/selenium-ussd.jpg) | ![Selenium's final screenshot of the worklist with the Nurse filter on: one patient card, a missed return visit owned by the nurse after escalation from the promoter](.github/readme/26-qa/selenium-worklist-nurse.jpg) | ![Selenium's final screenshot of the patient helper: a chest-pain message typed in English, answered at once with the emergency number 999 and a Kiswahili emergency message, because Kiswahili is the selected language](.github/readme/26-qa/selenium-helper-danger.jpg) |
 
 ## AI: evals, tokens, cost, budget and runbooks
 
@@ -827,13 +873,13 @@ Every callback URL carries the shared token, compared in constant time, as in st
 | **Voice phones** | **API key** |
 | ![Voice phones with no phones found and a link to create a dummy number for the sandbox](.github/readme/25-care-desk/at-voice-phones.jpg) | ![The API key page asking for the account password before it emails a link to generate a key](.github/readme/25-care-desk/at-api-key.jpg) |
 
-Three honest limits follow from those screens. Airtime is not enabled on a new application until a Product Request is approved, so the airtime call is proven by tests, not by a live top-up. There is no voice number yet, so the call-back dials only once Fiona creates a sandbox dummy number and sets `AFRICASTALKING_VOICE_NUMBER`. And callbacks need a public URL, which means a tunnel, which is a new vendor and waits for her yes.
+Three limits showed on those screens in the morning, and the evening changed two of them. **Airtime works in the sandbox.** Once the API key existed, the "not enabled, submit a Product Request" notice was gone, and three KES 10 top-ups to the synthetic number +254700000105 came back `Sent` with request ids and a 4% discount (HTTP 201). One went out in exactly the JSON shape `SendAirtimeAsync` sends, `amount` as `"KES 10.00"`, with and without the `Idempotency-Key` header, so the live path is proven, not only the tests. A shape with `currencyCode` and `amount` as separate fields came back 400, which is why the gateway keeps the combined form. **Voice is still blocked, by the dashboard.** The sandbox menu has no Voice section, the Voice Phones page's "create a dummy number" link points to `/` and opens an empty page, and there is no create form at the address it should have. So the call-back still dials only the phone simulator until Africa's Talking fixes the link or support issues a number. **Callbacks** still need a public URL, which means a tunnel, which is a new vendor and waits for Fiona's yes.
 
 **Steps only Fiona can take**, none of which this repository does for her:
 
-1. Settings, API Key: enter the account password, follow the emailed link, and put the key in `.env` as `AFRICASTALKING_API_KEY=` (the username stays `sandbox`). Never in a commit or a chat.
-2. Airtime: submit the Product Request on the dashboard to enable airtime for the application.
-3. Voice: create a sandbox dummy number and put it in `.env` as `AFRICASTALKING_VOICE_NUMBER`, with the nurse's line as `AFRICASTALKING_AGENT_NUMBER`.
+1. Done on 18 December: the sandbox API key is in the git-ignored `.env` as `AFRICASTALKING_API_KEY` (username `sandbox`). The stack in the GIFs still ran the fake gateway: `AFRICASTALKING_API_KEY= docker compose up -d messaging` keeps it there, and a plain `docker compose up -d messaging` switches every SMS, airtime top-up and call to the sandbox. A key pasted into a chat should be regenerated on the same page.
+2. Airtime: nothing left to do in the sandbox. A live application will still need Africa's Talking to enable airtime.
+3. Voice: ask Africa's Talking support for a sandbox number, since the dashboard link is broken. Then put it in `.env` as `AFRICASTALKING_VOICE_NUMBER`, with the nurse's line as `AFRICASTALKING_AGENT_NUMBER`.
 4. Callbacks: choose a tunnel, then register `https://<tunnel>/messaging/v1/gateway/africastalking/{sms,delivery,ussd,airtime-status,data-status,voice}?token=<AFRICASTALKING_CALLBACK_TOKEN>`.
 5. Set `CARE_APPROVER_PHONE` to the phone that should receive approval codes. The default `0700000999` is a simulator number.
 

@@ -1,0 +1,71 @@
+[
+ {
+  "url": "http://127.0.0.1:9323/",
+  "width": 1360,
+  "height": 860,
+  "wait": 3000,
+  "dir": "REC/qa-report",
+  "steps": [
+   "window.__rip=(x,y)=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:'+(x-22)+'px;top:'+(y-22)+'px;width:44px;height:44px;border-radius:50%;border:3px solid #A4472A;background:rgba(164,71,42,.25);pointer-events:none;z-index:99999;transform:scale(.4);transition:transform .45s ease-out,opacity .45s ease-out';document.body.appendChild(d);requestAnimationFrame(()=>{d.style.transform='scale(1.4)';d.style.opacity='0'});setTimeout(()=>d.remove(),600)};window.__find=async(sel,text)=>{for(let i=0;i<40;i++){const e=[...document.querySelectorAll(sel)].find(x=>x.textContent.includes(text));if(e)return e;await new Promise(r=>setTimeout(r,200))}return null};window.__tapT=async(sel,text)=>{const e=await __find(sel,text);if(!e)return false;e.scrollIntoView({block:'center',behavior:'smooth'});await new Promise(r=>setTimeout(r,700));const r=e.getBoundingClientRect();__rip(r.left+Math.min(r.width/2,160),r.top+r.height/2);await new Promise(r=>setTimeout(r,250));e.click();return true};'helpers'",
+   {
+    "mark": "Playwright's HTML report from make test-web: 19 tests across the care desk, helper, pages, phone simulator, worklist and gateway, all passed"
+   },
+   4000,
+   "window.scrollTo({top:700,behavior:'smooth'});'s'",
+   3500,
+   "window.scrollTo({top:1500,behavior:'smooth'});'s'",
+   3500,
+   "window.scrollTo({top:0,behavior:'smooth'});'s'",
+   2500,
+   {
+    "mark": "One test opened: each step with its locator and time, the drafter's own approval refused, then her draft rejected to leave the desk clean"
+   },
+   "__tapT('a','refuses to let the nurse')",
+   4500,
+   "window.scrollTo({top:500,behavior:'smooth'});'s'",
+   3500,
+   {
+    "mark": "Every test keeps a screenshot, a trace and a video of the browser"
+   },
+   "window.scrollTo({top:1750,behavior:'smooth'});'s'",
+   2500,
+   "(async()=>{const v=await __find('video','');if(!v)return false;v.muted=true;await v.play();return 'play'})()",
+   5000,
+   {
+    "mark": "The trace viewer: every action with a snapshot of the page before and after it"
+   },
+   "location.href='http://127.0.0.1:9323/trace/index.html?trace=http://127.0.0.1:9323/data/e2bf7716880928ee72d4e9b99f8b29a5e2ca584c.zip';'nav'",
+   5000,
+   "window.__rip=(x,y)=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:'+(x-22)+'px;top:'+(y-22)+'px;width:44px;height:44px;border-radius:50%;border:3px solid #A4472A;background:rgba(164,71,42,.25);pointer-events:none;z-index:99999;transform:scale(.4);transition:transform .45s ease-out,opacity .45s ease-out';document.body.appendChild(d);requestAnimationFrame(()=>{d.style.transform='scale(1.4)';d.style.opacity='0'});setTimeout(()=>d.remove(),600)};window.__find=async(sel,text)=>{for(let i=0;i<40;i++){const e=[...document.querySelectorAll(sel)].find(x=>x.textContent.includes(text));if(e)return e;await new Promise(r=>setTimeout(r,200))}return null};window.__tapT=async(sel,text)=>{const e=await __find(sel,text);if(!e)return false;e.scrollIntoView({block:'center',behavior:'smooth'});await new Promise(r=>setTimeout(r,700));const r=e.getBoundingClientRect();__rip(r.left+Math.min(r.width/2,160),r.top+r.height/2);await new Promise(r=>setTimeout(r,250));e.click();return true};'helpers'",
+   "__tapT('.action-title','#draft')",
+   3000,
+   {
+    "mark": "The approval click by the nurse who drafted, then the toast the test waits for: the service refused her"
+   },
+   "__tapT('.action-title','data-ok')",
+   3000,
+   "__tapT('.action-title','#toast')",
+   2500,
+   {
+    "mark": "The network tab, filtered to approve: the approval POST came back 409 from the service, so nothing was sent"
+   },
+   "__tapT('.tabbed-pane-tab-label','Network')",
+   1500,
+   "(async()=>{const i=[...document.querySelectorAll('input')].find(x=>/filter network/i.test(x.placeholder||''));if(!i)return false;i.focus();const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;for(const k of ['a','ap','app','appr','appro','approv','approve']){set.call(i,k);i.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,110))}return 'filter'})()",
+   4500,
+   5000,
+   {
+    "mark": "Back in the report: the deny list test, a reply naming a test refused before it leaves"
+   },
+   "location.href='http://127.0.0.1:9323/';'nav'",
+   3000,
+   "window.__rip=(x,y)=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:'+(x-22)+'px;top:'+(y-22)+'px;width:44px;height:44px;border-radius:50%;border:3px solid #A4472A;background:rgba(164,71,42,.25);pointer-events:none;z-index:99999;transform:scale(.4);transition:transform .45s ease-out,opacity .45s ease-out';document.body.appendChild(d);requestAnimationFrame(()=>{d.style.transform='scale(1.4)';d.style.opacity='0'});setTimeout(()=>d.remove(),600)};window.__find=async(sel,text)=>{for(let i=0;i<40;i++){const e=[...document.querySelectorAll(sel)].find(x=>x.textContent.includes(text));if(e)return e;await new Promise(r=>setTimeout(r,200))}return null};window.__tapT=async(sel,text)=>{const e=await __find(sel,text);if(!e)return false;e.scrollIntoView({block:'center',behavior:'smooth'});await new Promise(r=>setTimeout(r,700));const r=e.getBoundingClientRect();__rip(r.left+Math.min(r.width/2,160),r.top+r.height/2);await new Promise(r=>setTimeout(r,250));e.click();return true};'helpers'",
+   "__tapT('a','the deny list stops')",
+   4000,
+   "window.scrollTo({top:1750,behavior:'smooth'});'s'",
+   2500,
+   "(async()=>{const v=await __find('video','');if(!v)return false;v.muted=true;await v.play();return 'play'})()",
+   5000
+  ]
+ }
+]

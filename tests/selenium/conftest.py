@@ -36,7 +36,7 @@ def browser(driver, request):
         raise AssertionError(f"{path} stayed rate limited")
     yield open_page
     RESULTS.mkdir(exist_ok=True)
-    driver.save_screenshot(str(RESULTS / f"{request.node.name}.png"))
+    driver.save_screenshot(str(RESULTS / (request.node.name.replace("/", "") + ".png")))
 
 
 def wait(driver, condition, seconds=10):
