@@ -73,7 +73,7 @@ public static class CareApi
 
         care.MapGet("/notifications", async (MessagingDb db, CancellationToken ct) =>
         {
-            var messages = await db.Messages.AsNoTracking().OrderByDescending(m => m.CreatedAt).Take(60).ToListAsync(ct);
+            var messages = await db.Messages.AsNoTracking().OrderByDescending(m => m.CreatedAt).Take(20).ToListAsync(ct);
             var ids = messages.Select(m => m.Id).ToList();
             var provider = await db.Gateway.AsNoTracking().Where(g => ids.Contains(g.MessageId)).GroupBy(g => g.MessageId).Select(g => new { g.Key, status = g.Max(x => x.ProviderStatus) }).ToDictionaryAsync(x => x.Key, x => x.status, ct);
             return Results.Ok(messages.Select(m => new { m.Id, m.PatientRef, m.TemplateKey, m.Language, status = m.Status.ToString(), m.RefusedBecause, m.Attempts, m.CreatedAt, provider = provider.GetValueOrDefault(m.Id) }));

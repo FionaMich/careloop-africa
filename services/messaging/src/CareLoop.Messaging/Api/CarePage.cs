@@ -93,7 +93,7 @@ public static class CarePage
             <div class="chat"><div class="threads" id="threads"></div><div class="conv"><div class="msgs" id="msgs"><div class="empty">Choose a conversation.</div></div>
               <div class="compose"><textarea id="reply" maxlength="300" placeholder="Reply by SMS" aria-label="Reply by SMS"></textarea><div class="row"><span class="muted" id="left">300 characters left</span><button class="btn" id="send" disabled>Send reply</button></div></div></div></div></section>
 
-          <section class="card" id="notifications"><header><h2 class="serif">Delivery log</h2><span class="muted">Template, language and status only; no text and no number</span></header>
+          <section class="card" id="notifications"><header><h2 class="serif">Delivery log</h2><span class="muted">The newest 20: template, language and status only; no text and no number</span></header>
             <table><thead><tr><th>When</th><th>Patient</th><th>Template</th><th>Language</th><th>Status</th><th>Provider</th></tr></thead><tbody id="log"></tbody></table></section>
 
           <section class="card" id="verify"><header><h2 class="serif">Approval codes</h2><span class="muted" id="codes"></span></header>
@@ -105,7 +105,7 @@ public static class CarePage
         const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         const me=()=>$('#me').value.trim();$('#me').value=localStorage.deskName||'Nurse Achieng';$('#me').onchange=()=>localStorage.deskName=me();
         const when=d=>{const x=new Date(d);return x.toLocaleDateString([], {day:'numeric',month:'short'})+' '+x.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})};
-        const short=s=>String(s??'').slice(0,8);
+        const short=s=>{s=String(s??'');return /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(s)?s.slice(0,8):s;};
         function toast(t,bad){const e=$('#toast');e.textContent=t;e.className='toast on'+(bad?' bad':'');clearTimeout(e._t);e._t=setTimeout(()=>e.className='toast',3200);}
         async function api(path,opt){const r=await fetch(base+'/v1/care'+path,opt);if(r.status===409||r.status===400){const p=await r.json().catch(()=>({}));throw new Error(p.detail||p.reason||'Refused');}if(!r.ok&&r.status!==202)throw new Error('HTTP '+r.status);return r.status===202||r.headers.get('content-length')==='0'?null:r.json().catch(()=>null);}
         const post=(path,body)=>api(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});
