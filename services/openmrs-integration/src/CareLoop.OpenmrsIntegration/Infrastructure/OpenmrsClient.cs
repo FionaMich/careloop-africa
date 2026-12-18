@@ -45,9 +45,10 @@ public sealed class OpenmrsClient(HttpClient http, OpenmrsOptions options)
         {
             var bundle = await GetAsync<Bundle>(url, ct) ?? new Bundle();
             results.AddRange(bundle.Entry.Select(e => e.Resource).OfType<Resource>());
-            var next = bundle.NextLink?.ToString();
-            // OpenMRS returns absolute next links on its own host name; keep only the path and query so Docker and laptop addresses both work.
-            url = next is null ? null : next[(next.IndexOf("/R4/", StringComparison.Ordinal) + 4)..];
+            // OpenMRS returns absolute next links on its own host name (…/R4?_getpages=…, no slash after R4); keep only the
+            // query and ask our own base for it, so Docker and laptop addresses both work.
+            var query = bundle.NextLink?.Query;
+            url = string.IsNullOrEmpty(query) ? null : http.BaseAddress!.ToString().TrimEnd('/') + query;
         }
 
         return results;
