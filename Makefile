@@ -6,7 +6,7 @@ COMPOSE := docker compose
 MARKET ?= ke
 SLN := CareLoopAfrica.slnx
 
-.PHONY: help up up-from-registry down build new-service seed test test-edge test-e2e test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile test-o3 video eval-live eval-discretion ai-usage
+.PHONY: help up up-from-registry down build new-service seed test test-edge test-e2e test-web test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile test-o3 video eval-live eval-discretion ai-usage
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -45,6 +45,11 @@ test-edge: ## Only the edge-case tests, printed as a table of IDs
 test-e2e: ## End-to-end journey against the running stack (make up && make seed first); the Maestro app journeys when maestro and an Android device are present
 	./scripts/e2e.sh
 	@if command -v maestro >/dev/null 2>&1; then maestro test apps/mobile/.maestro; else echo "maestro not installed: app journeys in apps/mobile/.maestro skipped"; fi
+	$(MAKE) test-web
+
+test-web: ## Browser QA against the running stack (make up && make seed first): Playwright, then Selenium on the same Chromium
+	cd tests/web && npm ci --no-audit --no-fund && npx playwright install chromium && npx playwright test
+	cd tests/selenium && uv venv -q --allow-existing .venv && uv pip install -q --python .venv/bin/python -r pyproject.toml && CHROME="$$(ls $$HOME/.cache/ms-playwright/chromium-*/chrome-linux64/chrome | tail -1)" .venv/bin/pytest
 
 test-contract: ## Pact contract tests between products
 	@echo "no Pact contracts: no other product calls CareLoop Africa"; exit 0

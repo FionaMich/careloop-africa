@@ -1,0 +1,9 @@
+[project]
+name = "careloop-africa-selenium"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["selenium==4.38.0", "pytest==8.4.2"]
+
+[tool.pytest.ini_options]
+testpaths = ["."]
+addopts = "-v --junitxml=results/junit.xml"

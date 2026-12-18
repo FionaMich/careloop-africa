@@ -20,6 +20,10 @@ TestResults/
 apps/web/dist/
 apps/web/test-results/
 apps/web/playwright-report/
+tests/web/test-results/
+tests/web/playwright-report/
+tests/selenium/results/
+.pytest_cache/
 
 
 # Agent and scratch files never belong in the repository
