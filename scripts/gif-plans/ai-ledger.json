@@ -1,0 +1,36 @@
+[
+ {
+  "url": "http://127.0.0.1:5091/ai",
+  "width": 1120,
+  "height": 720,
+  "wait": 3000,
+  "dir": "REC/ai-ledger",
+  "steps": [
+   "window.__tap=async s=>{const b=document.querySelector(s);if(!b)return false;b.scrollIntoView({block:\"center\",behavior:\"instant\"});const r=b.getBoundingClientRect();window.__ripple(r.left+r.width/2,r.top+r.height/2);await new Promise(r=>setTimeout(r,220));b.click();return true};\"ok\"",
+   {
+    "mark": "The AI ledger: every model call with its tokens, cost and latency, against the daily cap. Never any text"
+   },
+   5000,
+   "document.getElementById('stalltable').scrollIntoView({block:'center',behavior:'smooth'});'ok'",
+   {
+    "mark": "Stall reviews: Claude read every escalated loop's steps and drafted why it stalled and one allow-listed next step; a clinician approves or discards"
+   },
+   5000,
+   "window.__tap('#stalltable tr:nth-child(2) button[data-a=\"approve\"]')",
+   {
+    "mark": "Approving records the decision with a name; nothing is applied automatically"
+   },
+   3500,
+   "window.scrollTo({top:520,behavior:'smooth'});'ok'",
+   {
+    "mark": "Per use case and model: the red team on Haiku costs cents, the helper and scribe run on Opus"
+   },
+   5000,
+   "window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});'ok'",
+   {
+    "mark": "Which model plays which role, the rate table, and what happens when the cap is reached"
+   },
+   5000
+  ]
+ }
+]

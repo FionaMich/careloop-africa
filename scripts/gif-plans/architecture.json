@@ -1,0 +1,71 @@
+[
+ {
+  "url": "file:///home/fiona-michelle/practice-projects/careloop-africa/.github/readme/architecture/architecture.html",
+  "width": 1200,
+  "height": 724,
+  "wait": 2500,
+  "dir": "REC/architecture",
+  "steps": [
+   "window.__hl=(ns,es)=>{document.querySelectorAll('.node').forEach((n,i)=>{n.style.transition='opacity .4s, box-shadow .4s';n.style.opacity=ns.includes(i)?'1':'0.28';});[...document.querySelectorAll('svg.edges path')].filter(p=>!p.closest('defs')).forEach((e,i)=>{e.style.transition='opacity .4s';const on=es.includes(i);e.style.opacity=on?'1':'0.15';e.style.stroke=on?'#A4472A':'';e.style.strokeWidth=on?'3.5':'';});document.querySelectorAll('svg.edges text.el').forEach(t=>{t.style.opacity='0.5'});return 'ok'};window.__all=()=>{document.querySelectorAll('.node').forEach(n=>n.style.opacity='1');[...document.querySelectorAll('svg.edges path')].filter(p=>!p.closest('defs')).forEach(e=>{e.style.opacity='1';e.style.stroke='';e.style.strokeWidth=''});document.querySelectorAll('svg.edges text.el').forEach(t=>{t.style.opacity='1'});return 'ok'};document.querySelector('.head').style.display='none';document.querySelector('.foot').style.display='none';document.querySelector('.legend')?.remove();document.body.style.margin='0';document.querySelector('.page').style.margin='0';document.querySelector('.scroller').style.padding='0';document.querySelector('.canvas').scrollIntoView({block:'start'});'ok'",
+   {
+    "mark": "The repository's own stack diagram: five .NET services on a laptop, OpenMRS 3 beside them, a person or phone at each edge"
+   },
+   4000,
+   "window.__hl([0,3,4],[0])",
+   {
+    "mark": "1. A clinician or CHP records a blood pressure of 182/112 in OpenMRS 3. The record stays OpenMRS's own"
+   },
+   5000,
+   "window.__hl([3,7],[1])",
+   {
+    "mark": "2. openmrs-integration polls FHIR R4 every few seconds and reads it. It never writes to OpenMRS"
+   },
+   5000,
+   "window.__hl([7,11],[7])",
+   {
+    "mark": "3. ObservationRecorded goes through the outbox to RabbitMQ: a reference and a value, never a name or phone"
+   },
+   5000,
+   "window.__hl([8,12,11],[8,7])",
+   {
+    "mark": "4. loops consumes it once, even if delivered twice; rule bp-severe opens a red-flag loop, owner clinician, due in one hour"
+   },
+   6000,
+   "window.__hl([10,15],[4])",
+   {
+    "mark": "5. messaging checks consent and sends the approved Kiswahili template. No condition, medicine or result is named"
+   },
+   6000,
+   "window.__hl([6,1],[2])",
+   {
+    "mark": "6. community turns the event into a CHP task in the CHT's shape and brings the home visit back as evidence"
+   },
+   5500,
+   "window.__hl([14,5,9],[3,5])",
+   {
+    "mark": "7. The patient app syncs its own loops through the gateway and patient-api; the push carries no content"
+   },
+   6000,
+   "window.__hl([13,9,8],[9])",
+   {
+    "mark": "8. Logs and traces go through OpenTelemetry; a canary scrubber proves no patient data reaches them"
+   },
+   5000,
+   "window.__hl([8,16],[10])",
+   {
+    "mark": "9. On request, loops sends Claude loop types, steps and passages, never an identifier, under a daily budget"
+   },
+   6000,
+   "window.__hl([2,11,12,8],[11])",
+   {
+    "mark": "10. GitHub Actions builds, tests on real containers, scans with gitleaks and Trivy, and pushes the images"
+   },
+   5000,
+   "window.__all()",
+   {
+    "mark": "One reading, every loop closed with evidence, and no new app for the staff"
+   },
+   5000
+  ]
+ }
+]

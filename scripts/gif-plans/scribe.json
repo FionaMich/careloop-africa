@@ -1,0 +1,36 @@
+[
+ {
+  "url": "http://127.0.0.1:5091/scribe",
+  "width": 1120,
+  "height": 720,
+  "wait": 3000,
+  "dir": "REC/scribe",
+  "steps": [
+   "window.__tap=async s=>{const b=document.querySelector(s);if(!b)return false;b.scrollIntoView({block:\"center\",behavior:\"instant\"});const r=b.getBoundingClientRect();window.__ripple(r.left+r.width/2,r.top+r.height/2);await new Promise(r=>setTimeout(r,220));b.click();return true};\"ok\"",
+   {
+    "mark": "The consult scribe: a nurse's words become a structured note. Nothing is written to OpenMRS by the service"
+   },
+   2500,
+   "window.__tap('#samples button:nth-child(1)')",
+   {
+    "mark": "A real-looking account, as a nurse would dictate it"
+   },
+   3500,
+   "window.__tap('#draft')",
+   {
+    "mark": "Claude drafts the note; every number is checked against the source and anything it invented is dropped and listed"
+   },
+   13000,
+   "window.scrollTo({top:700,behavior:'smooth'});'ok'",
+   {
+    "mark": "Flags come from the Kenya pack thresholds, not from the model"
+   },
+   4000,
+   "window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});'ok'",
+   {
+    "mark": "A FHIR R4 bundle of preliminary observations with LOINC codes, ready for a clinician to accept"
+   },
+   5000
+  ]
+ }
+]

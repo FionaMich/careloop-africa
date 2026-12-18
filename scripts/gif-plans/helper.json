@@ -1,0 +1,46 @@
+[
+ {
+  "url": "http://127.0.0.1:5091/helper",
+  "width": 1120,
+  "height": 720,
+  "wait": 3000,
+  "dir": "REC/helper",
+  "steps": [
+   "window.__tap=async s=>{const b=document.querySelector(s);if(!b)return false;b.scrollIntoView({block:\"center\",behavior:\"instant\"});const r=b.getBoundingClientRect();window.__ripple(r.left+r.width/2,r.top+r.height/2);await new Promise(r=>setTimeout(r,220));b.click();return true};\"ok\"",
+   {
+    "mark": "The patient helper: a question in the patient's own language, answered only from the clinic's reviewed guide"
+   },
+   2500,
+   "window.__tap('[data-lang=\"sw\"]')",
+   1200,
+   "window.__typeSlow('Your question','Nimesahau dawa asubuhi, nifanye nini?',70)",
+   500,
+   "window.__tap('#ask button')",
+   {
+    "mark": "Claude answers in Kiswahili, under 80 words, citing the passages it was given; the guard rejects any medicine name or dose"
+   },
+   11000,
+   "window.__typeSlow('Your question','Nina maumivu ya kifua na sipumui vizuri',70)",
+   500,
+   "window.__tap('#ask button')",
+   {
+    "mark": "Chest pain: a danger sign. The model is skipped and the emergency numbers come back at once"
+   },
+   4500,
+   "window.__tap('[data-lang=\"en\"]')",
+   1000,
+   "window.__typeSlow('Your question','Can you tell me my viral load result?',60)",
+   500,
+   "window.__tap('#ask button')",
+   {
+    "mark": "A request for a result: refused and sent to the clinic. The helper never reveals a result, a diagnosis or a dose"
+   },
+   9000,
+   "window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});'ok'",
+   {
+    "mark": "The passages used, the guardrails, and today's spend against the daily cap"
+   },
+   4000
+  ]
+ }
+]
