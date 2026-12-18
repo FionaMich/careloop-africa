@@ -158,7 +158,7 @@ public static class AiApi
             {
                 if (!await budget.HasRoomAsync(ct)) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
                 ModelCallResult result;
-                try { result = await model.CompleteAsync(m, DiscretionRedTeam.System, $"The phone's languages: {pack.LanguageList()}.\nMessage on the phone:\n" + text, DiscretionRedTeam.Schema, 300, ct); }
+                try { result = await model.CompleteAsync(m, DiscretionRedTeam.System, $"The phone's languages: {pack.LanguageList()}.\nMessage on the phone:\n" + text, DiscretionRedTeam.Schema, 800, ct); }
                 catch (ModelUnavailableException) { return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); }
                 var (leaked, field, guess, max) = DiscretionRedTeam.Judge(result.Text);
                 var row = budget.Record("discretion-red-team", result, $"{pack.Code}:{key}:{language}", leaked ? "leak" : "clean");
