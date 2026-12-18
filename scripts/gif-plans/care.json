@@ -1,0 +1,77 @@
+[
+ {
+  "url": "http://localhost:8080/care",
+  "width": 1360,
+  "height": 860,
+  "wait": 3500,
+  "dir": "REC/care",
+  "steps": [
+   "for(let i=1;i<2000;i++)clearInterval(i);window.__tap=async s=>{const b=document.querySelector(s);if(!b)return false;b.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'});await new Promise(r=>setTimeout(r,700));const r=b.getBoundingClientRect();window.__ripple(r.left+r.width/2,r.top+r.height/2);await new Promise(r=>setTimeout(r,220));b.click();return true};window.__go=s=>{document.querySelector(s).scrollIntoView({block:'start',behavior:'smooth'});return 'go '+s};window.__inbox=async()=>(await fetch('/messaging/v1/simulator/inbox?phone=0700000999')).json();window.__approve=async(kind,pick)=>{const bs=[...document.querySelectorAll(`button[data-code^=\"${kind}:\"]`)];const b=pick?bs.find(x=>x.closest('tr').textContent.includes(pick)):bs[0];if(!b)return 'none';const id=b.dataset.code.split(':')[1];const n=(await __inbox()).length;await __tap(`button[data-code=\"${kind}:${id}\"]`);let code=null;for(let i=0;i<30&&!code;i++){await new Promise(r=>setTimeout(r,500));const x=await __inbox();if(x.length>n)code=(x[x.length-1].text.match(/\\b\\d{6}\\b/)||[])[0];}if(!code)return 'nocode';await new Promise(r=>setTimeout(r,1500));await __typeSlow('c-'+id,code,120);await new Promise(r=>setTimeout(r,600));await __tap(`button[data-ok=\"${kind}:${id}\"]`);return 'approved '+kind};document.documentElement.style.overflowX='hidden';document.querySelector('#me').value='Nurse Achieng';'helpers'",
+   {
+    "mark": "The care desk, Kenya pack: who can be reached by SMS, who said yes to campaigns, what was delivered, refused or is waiting"
+   },
+   6000,
+   {
+    "mark": "A health-day campaign: only approved templates, only to patients who said yes, each in their own language"
+   },
+   "__go('#campaigns')",
+   1500,
+   "(()=>{const s=document.querySelector('#tpl');s.value='campaign-health-day';s.dispatchEvent(new Event('change'));return 'tpl'})()",
+   "__typeSlow('day','Sat 16 Jan',110)",
+   1500,
+   "__tap('#draft')",
+   3500,
+   {
+    "mark": "The nurse who drafted it tries to approve it herself: refused. A second person must approve"
+   },
+   "(async()=>{const b=document.querySelector('button[data-ok^=\"campaigns:\"]');const id=b.dataset.ok.split(':')[1];await __typeSlow('c-'+id,'000000',90);await __tap(`button[data-ok=\"campaigns:${id}\"]`);return 'self'})()",
+   4500,
+   {
+    "mark": "Dr Otieno takes over: a six-digit code goes by SMS to his phone, he types it, and the campaign goes out"
+   },
+   "__typeSlow('me','Dr Otieno',90)",
+   1000,
+   "__approve('campaigns')",
+   5000,
+   {
+    "mark": "Airtime as thanks for a closed loop: proposed by the rule, approved with a code, checked against the daily cap"
+   },
+   "__go('#rewards')",
+   2500,
+   "__approve('rewards','Airtime')",
+   5500,
+   {
+    "mark": "A call-back the patient asked for by SMS: the desk calls. The phone hears a neutral greeting, then the nurse"
+   },
+   "__go('#calls')",
+   2000,
+   "__tap('button[data-call]')",
+   4500,
+   "__tap('button[data-end]')",
+   3500,
+   {
+    "mark": "SMS chat: a reply that names a test is refused by the deny list before it leaves"
+   },
+   "__go('#chat')",
+   1500,
+   "__tap('[data-t=\"KE-NYR-00988\"]')",
+   1500,
+   "__typeSlow('reply','Yes, Friday is fine for your viral load test',55)",
+   800,
+   "__tap('#send')",
+   4000,
+   {
+    "mark": "A plain reply goes through"
+   },
+   "__typeSlow('reply','Yes, Friday at ten in the morning works. Reply 1 to confirm.',45)",
+   800,
+   "__tap('#send')",
+   4000,
+   {
+    "mark": "The delivery log: template, language and status only. No message text and no phone number"
+   },
+   "__go('#notifications')",
+   6000
+  ]
+ }
+]
