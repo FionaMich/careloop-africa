@@ -8,10 +8,20 @@
   "main": "src/index.ts",
   "scripts": {
     "start": "openmrs develop",
-    "build": "openmrs build",
+    "build": "webpack --mode production",
     "test": "node --test src/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
-  "peerDependencies": { "@openmrs/esm-framework": "*", "react": "^18.0.0 || ^19.0.0" },
-  "devDependencies": { "openmrs": "next", "@openmrs/esm-framework": "next", "@types/react": "~19.3.0", "typescript": "~6.0.3" }
+  "peerDependencies": {
+    "@openmrs/esm-framework": "*",
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "openmrs": "next",
+    "@openmrs/esm-framework": "next",
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3",
+    "webpack": "^5",
+    "webpack-cli": "^6"
+  }
 }
