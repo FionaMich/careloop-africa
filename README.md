@@ -13,7 +13,7 @@ Closing the loop between the clinic, the community health worker and the patient
 | Shape | Five C# microservices on .NET 10, each with its own PostgreSQL database, talking through versioned events with a transactional outbox and idempotent consumers; a YARP gateway in front; OpenMRS 3 read over FHIR R4 and never written; a React Native patient app; an OpenMRS 3 frontend module; three country packs on one codebase. |
 | Runs on | Docker Compose on a laptop with no internet beyond pulling images (`make up`); Helm charts with a default-deny network policy per service for a cluster. No cloud is used, by design, until the residency questions in ADR 0002 are answered. |
 | AI | Five uses of Claude through Anthropic's API, synthetic data only, US processing recorded in the residency register, each with a call card and a guard that checks the output before anyone sees it: the loop summary, a stall review of every escalated loop, a patient helper in ten languages answering only from a reviewed guide, a consult scribe that turns a nurse's dictation into a grounded FHIR note, and a discretion red team that reads every SMS template as a nosy stranger would. Every call is priced and recorded in `ai_events`; a daily budget stops the spend; the `/ai` ledger shows tokens, cost and latency per use. No model ever decides who is flagged or writes to a patient. |
-| Proof | 81 automated tests across .NET, the app and the module, plus 44 AI guard tests and four live evaluations against the real model; 42 edge cases carried as test names with their id; three country packs each passing the whole .NET suite (181 tests) and the same 45 contract tests in CI; a canary patient proving that no patient value reaches a log, event or URL; gitleaks on every push; CI green in 4 minutes 14 seconds with six container images built and scanned. |
+| Proof | 81 automated tests across .NET, the app and the module, plus 44 AI guard tests and four live evaluations against the real model; 54 edge-case ids carried as test names, 115 edge-case tests green in each of the three countries; three country packs each passing the whole .NET suite (181 tests) and the same 45 contract tests in CI; a canary patient proving that no patient value reaches a log, event or URL; gitleaks on every push; CI green in 4 minutes 14 seconds with six container images built and scanned. |
 
 Status: built on 16 December 2026 in one working day with Claude Code, following [AGENTS.md](AGENTS.md). "How this was built" below says what exists, with the numbers measured that day; [Future work](#future-work) says what was designed and not finished.
 
@@ -57,7 +57,7 @@ Thirteen silent GIFs, each a real recording of the running stack on 18 December 
 | --- | --- | --- | --- |
 | OpenMRS 3 | The open-source electronic medical record used across African HIV programmes: KenyaEMR is a distribution of it, Nigeria's NMRS is built on it, and it runs in Rwanda, Mozambique, Uganda, Tanzania and parts of South Africa | A read-only client over its FHIR R4 API (Patient, Observation, Condition, MedicationRequest, Encounter, ServiceRequest), a poller that turns new records into small events, a read-only MCP server scoped by patient, and a frontend module that puts the "Open loops" panel in the chart and a worklist on the home page | A product that asks clinicians to leave their record system does not get used; OpenMRS is the record system |
 | Community Health Toolkit (CHT) | The open-source platform behind Kenya's national eCHIS, used by community health promoters on their own phones | A fake CHT that follows the documented OpenMRS integration shape: a referral arrives as a CHT `data_record`, a follow-up task goes back as a task document, with a cap of eight tasks per promoter per day | The promoter stays in the app the Ministry gave them; the loop reaches them without a new app |
-| SMS and USSD | The channels every phone in the three countries has, including feature phones with no data | A fake gateway with a web phone simulator, approved templates in Kiswahili, English, isiZulu, Hausa, Yoruba and Nigerian Pidgin, consent and opt-out per channel, a USSD menu (next visit, choose a day, call me back), delivery receipts | A smartphone app alone would miss most of the patients who drop out of care |
+| SMS, USSD, voice and airtime (Africa's Talking) | The channels every phone in the three countries has, including feature phones with no data, through one Africa's Talking account for Kenya, South Africa and Nigeria | A fake gateway with a web phone simulator, approved templates in every pack language, consent and opt-out per channel, a USSD menu (next visit, choose a day, call me back), delivery receipts, and the care desk at `/care` (step 25): approval codes by SMS, campaigns to patients who opted in, airtime and data thanks for a loop closed with evidence, call-backs by voice and an SMS chat, each sent only after a person approves | A smartphone app alone would miss most of the patients who drop out of care; airtime is the one reward every phone can receive |
 | Anthropic (Claude API) | Hosted Claude models | One summarising call behind a guard, with a call card, `inference_geo: "us"`, synthetic data only, logged to `ai_events` | One provider for laptop and demo; the residency consequence is written down in ADR 0003 instead of hidden |
 | Qdrant | An open-source vector database, run in Docker Compose | One collection per market of the country's guideline passages, embedded at start-up; the loop summary retrieves the passage behind each loop and cites it | The summary should quote the rule that fired, not paraphrase it from memory; a vector store makes that retrieval, and the citation that follows, checkable |
 | Voyage AI (optional) | Hosted text embeddings | `voyage-3.5` replaces the local hashed embedder when a key is set; the default needs no key and no network | The local embedder is enough for eight passages a market and keeps `make up` offline; the vendor is a switch, not a dependency |
@@ -768,6 +768,95 @@ Fiona had 99 USD of Anthropic credit about to expire and asked for the applicati
 ![The stall review list: escalated referral loops each with the step it stalled at, the model's reason, the proposed action check-consent and the approve and discard buttons](.github/readme/16-ai-care-layer/stall-reviews.png)
 
 What this step did not do: no Azure and no Kubernetes exist in this repository (both are phase 3 and need Fiona's yes), so there are no screenshots of either; the eight new languages are drafts by the build agent and the packs say so; the helper's forbidden list is English only; the budget check reads then calls, so two requests racing at the cap can overshoot it by one call.
+
+</details>
+
+
+<details>
+<summary><strong>25. The care desk: Africa's Talking's five use cases for a clinic</strong>: approval codes, notifications, campaigns, airtime and data thanks, call-backs and SMS chat, each behind a person</summary>
+
+Fiona signed up for Africa's Talking and asked for all five of its use cases (verifications, notifications, marketing campaigns, airtime and data reselling, customer care) as a working part of the product, not a slide. Each one is built in `services/messaging`, runs on a laptop against the fake gateway, and switches to the Africa's Talking sandbox when a key is set. Each was shaped by one question: what would a clinic in Nyeri need this for, and what would go wrong on a shared phone?
+
+| Africa's Talking use case | What the clinic uses it for | The rule that keeps it safe | Code |
+| --- | --- | --- | --- |
+| Verifications (OTP and 2FA) | App sign-in codes for patients (since step 9), and now a second factor for staff: approving a campaign or a reward needs a six-digit code sent by SMS to the approver's phone | The code is stored as a keyed hash, lives five minutes, allows five tries, works once, and at most five are sent an hour for one approval. The person who drafted a campaign cannot approve it | `CareDesk.RequestCodeAsync`, `CheckCodeAsync`, `SecondPerson` |
+| Notifications | Visit reminders, loop nudges, sign-in codes and the new thank-you and missed-call texts, all from approved templates in every language of the pack | No message names a condition, medicine, clinic type or result; the deny list and the discretion red team check every template | `Sender`, `markets/*/pack.json` |
+| Marketing campaigns | A clinic-wide notice: a health day on a Saturday, late opening hours | Only patients who gave a separate yes to campaigns receive it (Akinyi said no and gets nothing). Campaigns use two approved templates only, the day is the one free field (24 characters), and nothing is sent until a second person approves with a code | `DraftCampaignAsync`, `ApproveCampaignAsync` |
+| Reseller: airtime and mobile data | A small thank-you when a loop closes with evidence: KES 50, ZAR 10 or NGN 200 of airtime, or 50 MB of data, as a reason to come back | Proposed by a rule, sent only after a person approves with a code. One per loop and kind, inside Africa's Talking's per-country limits (KES 5 to 10,000, ZAR 5 to 1,000, NGN 50 to 20,000) and a daily cap per clinic. The reward id travels as the `Idempotency-Key`, so a retry cannot pay twice. The thank-you SMS goes only once the provider reports it delivered | `ProposeRewardAsync`, `ApproveRewardAsync`, `ProviderStatusAsync` |
+| Customer care: call centre and chat | A patient who presses 3 on USSD or replies 3 by SMS is queued for a call-back; the desk dials through Africa's Talking voice, the patient hears a neutral greeting in their language and is joined to the nurse. Words sent by SMS (not menu digits) land in a chat inbox the desk answers | One open call per patient. A missed call leaves a neutral SMS with the USSD code. Chat text is encrypted at rest; a reply that would name a condition is refused before it is sent; the automatic "we got your message" goes at most once in 30 minutes | `QueueCallAsync`, `DialAsync`, `EndCallAsync`, `ReceiveChatAsync`, `ReplyAsync` |
+
+**The console.** `/care` is a server-rendered page in the same paper-and-clay tokens as the worklist: a banner that says whether messages go to the fake gateway or to Africa's Talking, six counts, then one section per use case (campaigns with their recipients, airtime and data with the day's spend against the cap, call-backs, SMS chat, the delivery log and the approval codes sent in the last hour). Who is acting is a name typed once and kept in the browser; the control that matters is the code on the approver's phone, not the name.
+
+![The care desk at /care on the Kenya pack: six counts (8 reachable by SMS, 3 said yes to campaigns, sent and refused this week, 2 waiting for the desk, 50 of 2,000 KES airtime today), the campaigns table with a sent health day approved by two people and a late-hours draft waiting for a code, the airtime and data table with proposals from the loop-closed rule and one delivered top-up, the call-backs (two done after 95 and 60 seconds, one missed with Call again), the SMS chat with a Kiswahili reply, the newest 20 deliveries by template, language and status, and the approval code rules](.github/readme/25-care-desk/care-desk.png)
+
+**The handset side.** The phone simulator (`/simulator`) shows what the patient and the approver see: the approval code arrives on the approver's number, the campaign and the thank-you arrive on the patient's, and a call-back rings the patient's screen with Answer and Decline. Declining ends the call as missed and the neutral SMS follows.
+
+| A call-back rings | The approver's codes |
+| --- | --- |
+| ![The phone simulator for Akinyi's number with an incoming call from "Clinic", Ringing, and Decline and Answer buttons; nothing on the screen names a condition](.github/readme/25-care-desk/simulator-call-ringing.png) | ![The approver's phone with three six-digit approval codes in Kiswahili, each valid for five minutes and ending "Usiishiriki" (do not share it)](.github/readme/25-care-desk/simulator-approver-codes.png) |
+
+| The thank-you, once delivered | A missed call |
+| --- | --- |
+| ![Akinyi's inbox ending with the thank-you in Kiswahili: thank you for keeping in touch with your clinic, KES 50.00 of airtime has been sent to this phone](.github/readme/25-care-desk/simulator-thank-you.png) | ![Mwangi's inbox in English: the health-day campaign, "Someone from your clinic will call you", then "Your clinic tried to call you. Dial *384# and choose 3 to ask for another call"](.github/readme/25-care-desk/simulator-missed-call.png) |
+
+**The Africa's Talking calls**, read from their documentation on 18 December 2026 and tested with a stubbed HTTP handler (EC-MSG-022), never against the live service:
+
+| Call | Request | What is read back |
+| --- | --- | --- |
+| Airtime | `POST /version1/airtime/send`, JSON, `apiKey` and `Idempotency-Key` headers | `responses[].status` (`Sent` or `Failed`), `requestId` |
+| Mobile data | `POST https://bundles.sandbox.africastalking.com/mobile/data/request`, JSON, a quantity in MB and a validity | `entries[].status` (`Queued`), `transactionId` |
+| Voice | `POST https://voice.africastalking.com/call`, form with `from`, `to` and `clientRequestId` | `entries[].status` (`Queued`), `sessionId` |
+| Voice callback | `isActive=1` is answered with `<Say>` in the patient's language and `<Dial>` to the nurse; `isActive=0` ends the call with its duration | Zero seconds counts as missed |
+| Status callbacks | `/airtime-status` and `/data-status` close a reward as Delivered or Failed by the provider's id | The thank-you SMS goes only on Delivered |
+
+Every callback URL carries the shared token, compared in constant time, as in step 17 (EC-MSG-021 covers the three new ones).
+
+**What the sandbox shows today.** These are Fiona's own sandbox screens, captured on 18 December 2026 with no key or email on them:
+
+| The sandbox | USSD channel |
+| --- | --- |
+| ![The Africa's Talking sandbox dashboard: app name Sandbox, username sandbox, and the SMS, Insights, USSD, Airtime and Settings menus](.github/readme/25-care-desk/at-sandbox-dashboard.jpg) | ![Create USSD Channel with the shared service code *384# selected and an empty callback URL](.github/readme/25-care-desk/at-ussd-channel.jpg) |
+| **SMS delivery reports** | **Airtime status callback** |
+| ![The SMS delivery reports callback form, empty, waiting for a public URL](.github/readme/25-care-desk/at-sms-delivery-callback.jpg) | ![The airtime status callback page saying airtime is not enabled on this application until a Product Request is approved](.github/readme/25-care-desk/at-airtime-status-callback.jpg) |
+| **Voice phones** | **API key** |
+| ![Voice phones with no phones found and a link to create a dummy number for the sandbox](.github/readme/25-care-desk/at-voice-phones.jpg) | ![The API key page asking for the account password before it emails a link to generate a key](.github/readme/25-care-desk/at-api-key.jpg) |
+
+Three honest limits follow from those screens. Airtime is not enabled on a new application until a Product Request is approved, so the airtime call is proven by tests, not by a live top-up. There is no voice number yet, so the call-back dials only once Fiona creates a sandbox dummy number and sets `AFRICASTALKING_VOICE_NUMBER`. And callbacks need a public URL, which means a tunnel, which is a new vendor and waits for her yes.
+
+**Steps only Fiona can take**, none of which this repository does for her:
+
+1. Settings, API Key: enter the account password, follow the emailed link, and put the key in `.env` as `AFRICASTALKING_API_KEY=` (the username stays `sandbox`). Never in a commit or a chat.
+2. Airtime: submit the Product Request on the dashboard to enable airtime for the application.
+3. Voice: create a sandbox dummy number and put it in `.env` as `AFRICASTALKING_VOICE_NUMBER`, with the nurse's line as `AFRICASTALKING_AGENT_NUMBER`.
+4. Callbacks: choose a tunnel, then register `https://<tunnel>/messaging/v1/gateway/africastalking/{sms,delivery,ussd,airtime-status,data-status,voice}?token=<AFRICASTALKING_CALLBACK_TOKEN>`.
+5. Set `CARE_APPROVER_PHONE` to the phone that should receive approval codes. The default `0700000999` is a simulator number.
+
+**Every country.** The care desk tests run in CI for Kenya, South Africa and Nigeria (see Testing). Each pack carries the seven care desk templates in every one of its languages, a spoken call greeting with a voice per language, and its own reward rules: KES 50, ZAR 10 or NGN 200 of airtime and 50 MB of data, with daily caps of KES 2,000, ZAR 500 and NGN 10,000. The screenshots are from the Kenya stack.
+
+**The edge cases**, each a test named with its id:
+
+| Id | Case | Test result |
+| --- | --- | --- |
+| EC-MSG-012 | Every pack has the call greeting and the reward rules in every language, inside the provider's limits | 45 of 45 pack contract tests, all three markets |
+| EC-MSG-013 | A campaign reaches only the patients who said yes to campaigns | Pass |
+| EC-MSG-014 | The person who drafted a campaign cannot approve it | Pass |
+| EC-MSG-015 | A wrong, expired or over-tried code is refused; a right one works once | Pass |
+| EC-MSG-016 | A loop closed with evidence proposes one airtime reward, even when the event arrives twice | Pass, now through the Wolverine bus |
+| EC-MSG-017 | Airtime past the clinic's daily cap is refused before any code is spent | Pass |
+| EC-MSG-018 | The thank-you SMS goes only after the top-up is delivered, never after a failure | Pass |
+| EC-MSG-019 | A call-back queues once, answers with voice XML in the patient's language, and a missed call leaves a neutral SMS | Pass |
+| EC-MSG-020 | Chat text is encrypted, acknowledged once, and a revealing reply is refused | Pass |
+| EC-MSG-021 | The airtime, data and voice callbacks refuse a missing token | Pass, three paths |
+| EC-MSG-022 | The airtime, data and voice requests have Africa's Talking's shape and carry the idempotency key | Pass |
+| EC-MSG-023 | Two patients on one phone both reach the menu, and one stop word opts out both | Pass |
+
+**Three bugs the live stack found that the tests did not.** Running the desk against the Compose stack, Wanjiku's and Otieno's USSD menus answered 500. Each of their phones holds two consents (a shared phone is normal here, and the demo data does it on purpose), and the lookup expected one. The phone now speaks for the patient who most recently said yes on it, and a stop word opts out every patient on that number, because a stop word is the phone holder's choice (EC-MSG-023). Second, closing loops with evidence proposed no rewards, because Wolverine refused to build the `LoopClosed` handler: the Africa's Talking typed HTTP client is registered through a factory that Wolverine's code generation cannot inline, so the events went to the dead-letter queue. The tests had called the handler directly and never asked Wolverine to build it. The desk is now resolved from the container for that handler, and the reward tests send `LoopClosed` through the bus; without the fix that test fails with the same "service location" error as the live stack, and with it the suite is green in CI for all three countries. Third, two rewards were still missing after the fix, and the cause was not in the product: a messaging process started on the host that morning to check the simulator had never been stopped, and it was a second consumer on `messaging.inbox`, taking about half of the events with code that predated the rewards. It was stopped, the inbox has one consumer again, and the two events were handed back to Wolverine's own recovery (an inbox row set back to Incoming is re-run by the durability agent; copying a message from the RabbitMQ dead-letter queue does not work, because the durable inbox already holds that message id as Handled and drops the copy). Every closed loop now has its proposed thank-you. The operational lesson: before trusting a queue, count its consumers.
+
+**Governance.** New tables in the messaging database: `campaigns`, `rewards`, `calls`, `chats` and `approval_codes`. Phones stay encrypted and only in messaging; chat text is encrypted with its own data-protection purpose; approval codes are stored as an HMAC, never in plain text; queue messages and logs carry patient references and ids only. No model call was added. Airtime and data are money, so each send needs a person, a code and a provider idempotency key, and the daily cap holds even if the approver's phone is compromised.
+
+Lesson: a test that calls a message handler directly proves the handler's logic, but not that the framework can build it. Sending the message through the bus costs the same and proves both.
+
+Still to do: the USSD "next visit" answer prints "Miadi yako ijayo: -." when no visit is booked (visible high in Akinyi's inbox); it should say that no visit is booked and offer choice 2.
 
 </details>
 
