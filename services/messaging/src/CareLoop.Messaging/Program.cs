@@ -3,6 +3,7 @@ using CareLoop.Messaging.Api;
 using CareLoop.Messaging.Infrastructure;
 using CareLoop.Platform;
 using Microsoft.AspNetCore.DataProtection;
+using Wolverine;
 
 if (await HealthProbe.RunIfRequestedAsync(args) is { } probeExitCode)
 {
@@ -26,6 +27,8 @@ builder.Services.AddScoped<CareDesk>();
 builder.Services.Configure<AfricasTalkingOptions>(builder.Configuration.GetSection(AfricasTalkingOptions.Section));
 builder.Services.AddHttpClient<AfricasTalkingGateway>(http => http.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddHostedService<GatewayDispatcher>();
+// The typed HTTP client is built by a factory Wolverine cannot inline, so handlers that need the desk resolve it from the container.
+builder.Services.ConfigureWolverine(opts => opts.CodeGeneration.AlwaysUseServiceLocationFor<CareDesk>());
 
 var app = builder.Build();
 app.MapCareLoopDefaults().MapMessagingApi();

@@ -9,6 +9,7 @@ using CareLoop.Messaging.Handlers;
 using CareLoop.Messaging.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Wolverine;
 
 namespace CareLoop.Messaging.Tests;
 
@@ -306,10 +307,9 @@ public sealed class CareDeskTests(IntegrationFixture fixture)
 
     private async Task HandleAsync(LoopClosed m)
     {
+        // Through the bus, so Wolverine builds the real handler pipeline (a handler it cannot build dead-letters every message).
         await using var scope = fixture.App.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<MessagingDb>();
-        await LoopClosedHandler.Handle(m, db, scope.ServiceProvider.GetRequiredService<CareDesk>(), Ct);
-        await db.SaveChangesAsync(Ct);
+        await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync(m, Ct);
     }
 
     private async Task<Guid> ProposedRewardAsync(string patientRef)
