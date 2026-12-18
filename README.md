@@ -454,7 +454,7 @@ RabbitMQ carries every event between services. The overview shows the publish sp
 
 The worklist in full, then filtered to what the community health promoter owns.
 
-![The whole facility worklist: five patients, six loops, from two emergencies through three urgent, each with its timeline and next step, and the footer that says rules decide every flag and names stay in KenyaEMR](.github/readme/04-loops-engine/worklist-all.png)
+![The whole facility worklist: five patients, six loops, from two emergencies through three urgent, each with its deadline bar and next step, in the redesigned app shell (step 20); the footer that says rules decide every flag and names stay in KenyaEMR](.github/readme/04-loops-engine/worklist-all.png)
 
 ![The worklist filtered to the community health promoter: one loop, a community referral with no consent on file, escalated, handed to the CHP with "Community reviews today" as the next step](.github/readme/04-loops-engine/worklist-chp.png)
 
@@ -530,6 +530,26 @@ Two items from the app's section were still marked planned. Both are closed.
 | ![Visits at 200%: Your visits, 1 upcoming, Friday 18 December confirmed by your clinic](.github/readme/09-mobile-app/x2-07-appointments.png) | ![Privacy at 200%: the discreet mode line, Phones signed in, This phone](.github/readme/09-mobile-app/x2-09-privacy.png) | ![Today in Kiswahili at 200%: Habari, Jambo moja kwanza, the five tabs Leo, Nambari, Miadi, Kliniki, Faragha](.github/readme/09-mobile-app/x2-10-today-kiswahili.png) | |
 
 Numbers: patient-api 9 tests, Jest 13 tests, `tsc` clean. A side effect of the retakes: Mwangi's number hit the five-codes-an-hour limit, so the last run signed in as Akinyi. The limit exists so a number cannot be probed (EC-MSG-08), and it held.
+
+</details>
+
+<details>
+<summary><strong>20. A design pass on the staff screens</strong>: the worklist becomes a real app shell, the simulator gets quiet around the phone</summary>
+
+Fiona compared the worklist to the Northgate Dental and careloop screens and called it low quality. She was right: a dark hero header with six stat tiles, uppercase tracked labels, pills everywhere, and the loops below the fold. The pass followed the unslop method (audit, direction, then spacing, colour, icons, copy, type, layout, details, visuals, motion) with the design references from Inspo as the yardstick.
+
+**Direction.** Product: the facility's list of open care loops that still need a person, read by nurses and clinicians on a shared laptop. Character: exact, calm, a little warm. World: a clinic's paper register and the wall clock, so cream paper, ink text, one clay accent. Moments: a deadline bar on every row (opened, first contact, escalates, the fill shows where now is, clay once late) and one quiet column of figures instead of six tiles. Signature: a small ring beside each patient that closes a quarter at a time as the loop moves from open to contacted to scheduled to closed.
+
+**What changed in the worklist.** A 56 pixel top bar with the brand, the market, the record system, the clock in the market's time zone and the synthetic-data tag. A 248 pixel sidebar with the owner filters as rows with counts (the same `data-f` hooks the tests and the GIF plan use) and the figures for right now. The list itself is a table: why it opened, owner, status, clock, steps so far and next. Sentence case throughout, weights 400 to 600, tabular figures, hairline borders, nested radii. The serif stays only on the title. Nothing glows.
+
+**What changed in the simulator.** The phone was already the moment, so it stays. The ink header and the stat tiles went; the right panel is one card for the number and one for what the inbox proves, as a list of figures and three plain sentences. The headline says what the page shows: what the patient receives on a basic phone.
+
+| | |
+| --- | --- |
+| ![The redesigned facility worklist: top bar with CareLoop Africa, Kenya, KenyaEMR and the Nairobi clock; a sidebar with owner filters and counts and the figures for right now; a table of six loops for five patients with a deadline bar on each row](.github/readme/04-loops-engine/worklist.png) | ![The worklist filtered to the community health promoter: two patients, three loops, the filter row selected in the sidebar](.github/readme/04-loops-engine/worklist-chp.png) |
+| ![The redesigned phone simulator: the basic phone on the left with Kiswahili messages, the number card and the proof card on the right](.github/readme/06-messaging-sms-ussd/simulator.png) | ![The simulator with the USSD dialog open at choose a day, three dates offered](.github/readme/06-messaging-sms-ussd/simulator-ussd.png) |
+
+The pages are still server-rendered HTML from `WorklistPage.cs` and `Simulator.cs`, with no framework and no build step, which is why the pass was one file each. Loops and messaging test suites pass unchanged, because the hooks the tests look for (`data-f`, `aria-pressed`, the card attributes, the simulator ids) were kept on purpose.
 
 </details>
 

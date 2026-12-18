@@ -50,13 +50,18 @@ def wait_for_openmrs():
 
 def first(path, **q):
     status, body = rest(path, **q)
-    return (body or {}).get("results", [None])[0] if status == 200 else None
+    results = (body or {}).get("results", []) if status == 200 else []
+    if not results and "q" in q and path == "patientidentifiertype":  # this resource ignores q; match the display name from the full list
+        status, body = rest(path, v="default")
+        results = [r for r in (body or {}).get("results", []) if status == 200 and isinstance(r, dict) and r.get("display", "").lower() == q["q"].lower()]
+    return results[0] if results else None
 
 
 def concept(ciel):
     status, body = rest(f"concept/{CIEL(ciel)}")
-    if status != 200:
-        sys.exit(f"concept CIEL {ciel} is missing from this OpenMRS; the reference application dictionary should hold it")
+    if status != 200:  # the 3.x demo dictionary lacks a few CIEL codes; the observation is skipped and said so, the rest of the seed still lands
+        print(f"concept CIEL {ciel} is missing from this OpenMRS; observations with it are skipped")
+        return None
     return body["uuid"]
 
 
@@ -79,7 +84,10 @@ def ensure_patient(p, location, id_type):
 
 
 def encounter(patient, enc_type, location, when, obs):
-    body = {"patient": patient, "encounterType": enc_type, "location": location, "encounterDatetime": when.isoformat(), "obs": obs}
+    obs = [o for o in obs if o["concept"]]
+    if not obs:
+        return
+    body = {"patient": patient, "encounterType": enc_type, "location": location, "encounterDatetime": when.strftime("%Y-%m-%dT%H:%M:%S.000+0000"), "obs": obs}
     status, created = call("POST", f"{OPENMRS}/ws/rest/v1/encounter", body)
     if status not in (200, 201):
         sys.exit(f"encounter failed: {status} {created}")
