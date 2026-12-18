@@ -171,6 +171,18 @@ public sealed class MarketPackContractTests
 
     [Fact]
     [Trait("Category", "EdgeCase")]
+    public void EC_MKT_05_a_deny_listed_word_is_caught_with_or_without_its_tone_marks()
+    {
+        // InvariantGlobalization makes string.Normalize a no-op for non-ASCII text, so the fold is a table, not a normalisation.
+        var pack = Pack("ng");
+        Assert.Equal("àtọ̀gbẹ", pack.RevealingWord("Abajade re: atogbe"));
+        Assert.Equal("hawan jini", pack.RevealingWord("Kana da HAWAN JINI"));
+        Assert.Equal("yoruba", MarketPack.FoldMarks("Yorùbá"));
+        Assert.Null(pack.RevealingWord("Ìwọ ni a ń retí ní ilé ìwòsàn"));
+    }
+
+    [Fact]
+    [Trait("Category", "EdgeCase")]
     public void EC_MKT_04_no_country_value_is_written_into_the_core()
     {
         var root = RepositoryRoot();

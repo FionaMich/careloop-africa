@@ -3,11 +3,31 @@
   "code": "ke",
   "country": "Kenya",
   "timeZone": "Africa/Nairobi",
-  "languages": ["sw", "en"],
+  "languages": [
+    "sw",
+    "en"
+  ],
   "defaultLanguage": "sw",
-  "emergencyNumbers": ["999", "112"],
-  "phone": { "countryCode": "254", "trunkPrefix": "0", "nationalLength": 9, "mobilePrefixes": "7|1" },
-  "idTypes": ["national-id", "passport", "birth-certificate", "nupi"],
+  "languageNames": {
+    "sw": "Kiswahili",
+    "en": "English"
+  },
+  "emergencyNumbers": [
+    "999",
+    "112"
+  ],
+  "phone": {
+    "countryCode": "254",
+    "trunkPrefix": "0",
+    "nationalLength": 9,
+    "mobilePrefixes": "7|1"
+  },
+  "idTypes": [
+    "national-id",
+    "passport",
+    "birth-certificate",
+    "nupi"
+  ],
   "record": "KenyaEMR (OpenMRS)",
   "region": "In-country only; no public cloud region confirmed live in Kenya (R-03). Demo runs on a laptop.",
   "law": "Data Protection Act 2019; Data Protection (General) Regulations 2021; Digital Health Act 2023",
@@ -15,44 +35,197 @@
   "ussdCode": "*384#",
   "communityWorkerTitle": "Community health promoter (CHP)",
   "timers": {
-    "abnormal-bp":      { "firstContactHours": 24, "escalateDays": 3,  "closeDays": 14, "firstOwner": "nurse",     "escalateTo": "community",       "source": "Kenya National Guidelines for Cardiovascular Diseases Management 2018: severe hypertension reviewed within 24 hours (assumption until R-05 style check)" },
-    "red-flag-bp":      { "firstContactHours": 1,  "escalateDays": 1,  "closeDays": 7,  "firstOwner": "clinician", "escalateTo": "community",       "source": "Same guideline: BP at or above 180/110 is a hypertensive urgency" },
-    "abnormal-glucose": { "firstContactHours": 24, "escalateDays": 3,  "closeDays": 14, "firstOwner": "nurse",     "escalateTo": "community",       "source": "Kenya National Clinical Guidelines for Management of Diabetes Mellitus 2018" },
-    "high-viral-load":  { "firstContactHours": 24, "escalateDays": 7,  "closeDays": 14, "firstOwner": "nurse",     "escalateTo": "community",       "source": "Kenya ART Guidelines 2022: VL above 1,000 copies/ml needs enhanced adherence counselling started within two weeks" },
-    "missed-visit":     { "firstContactHours": 72, "escalateDays": 7,  "closeDays": 28, "firstOwner": "community",       "escalateTo": "nurse",     "source": "Kenya ART Guidelines 2022: trace a missed appointment within 3 days; interruption in treatment at 28 days late (R-05)" },
-    "missed-refill":    { "firstContactHours": 72, "escalateDays": 7,  "closeDays": 28, "firstOwner": "community",       "escalateTo": "nurse",     "source": "As missed-visit (R-05)" },
-    "referral":         { "firstContactHours": 24, "escalateDays": 2,  "closeDays": 14, "firstOwner": "nurse",     "escalateTo": "community",       "source": "eCHIS community referral: facility feedback expected within 2 days (assumption, R-04)" },
-    "data-error":       { "firstContactHours": 72, "escalateDays": 7,  "closeDays": 14, "firstOwner": "clinician", "escalateTo": "clinician", "source": "Internal: an impossible value is a record problem, not an emergency (EC-LOOP-05)" }
+    "abnormal-bp": {
+      "firstContactHours": 24,
+      "escalateDays": 3,
+      "closeDays": 14,
+      "firstOwner": "nurse",
+      "escalateTo": "community",
+      "source": "Kenya National Guidelines for Cardiovascular Diseases Management 2018: severe hypertension reviewed within 24 hours (assumption until R-05 style check)"
+    },
+    "red-flag-bp": {
+      "firstContactHours": 1,
+      "escalateDays": 1,
+      "closeDays": 7,
+      "firstOwner": "clinician",
+      "escalateTo": "community",
+      "source": "Same guideline: BP at or above 180/110 is a hypertensive urgency"
+    },
+    "abnormal-glucose": {
+      "firstContactHours": 24,
+      "escalateDays": 3,
+      "closeDays": 14,
+      "firstOwner": "nurse",
+      "escalateTo": "community",
+      "source": "Kenya National Clinical Guidelines for Management of Diabetes Mellitus 2018"
+    },
+    "high-viral-load": {
+      "firstContactHours": 24,
+      "escalateDays": 7,
+      "closeDays": 14,
+      "firstOwner": "nurse",
+      "escalateTo": "community",
+      "source": "Kenya ART Guidelines 2022: VL above 1,000 copies/ml needs enhanced adherence counselling started within two weeks"
+    },
+    "missed-visit": {
+      "firstContactHours": 72,
+      "escalateDays": 7,
+      "closeDays": 28,
+      "firstOwner": "community",
+      "escalateTo": "nurse",
+      "source": "Kenya ART Guidelines 2022: trace a missed appointment within 3 days; interruption in treatment at 28 days late (R-05)"
+    },
+    "missed-refill": {
+      "firstContactHours": 72,
+      "escalateDays": 7,
+      "closeDays": 28,
+      "firstOwner": "community",
+      "escalateTo": "nurse",
+      "source": "As missed-visit (R-05)"
+    },
+    "referral": {
+      "firstContactHours": 24,
+      "escalateDays": 2,
+      "closeDays": 14,
+      "firstOwner": "nurse",
+      "escalateTo": "community",
+      "source": "eCHIS community referral: facility feedback expected within 2 days (assumption, R-04)"
+    },
+    "data-error": {
+      "firstContactHours": 72,
+      "escalateDays": 7,
+      "closeDays": 14,
+      "firstOwner": "clinician",
+      "escalateTo": "clinician",
+      "source": "Internal: an impossible value is a record problem, not an emergency (EC-LOOP-05)"
+    }
   },
   "thresholds": {
-    "bloodPressure": { "abnormalSystolic": 140, "abnormalDiastolic": 90, "redFlagSystolic": 180, "redFlagDiastolic": 110, "impossibleSystolicAbove": 300, "impossibleSystolicBelow": 50, "source": "Kenya CVD guidelines 2018; WHO HEARTS" },
-    "glucose": { "abnormal": 11.1, "redFlagHigh": 20.0, "redFlagLow": 3.9, "impossibleAbove": 60.0, "source": "Kenya diabetes guidelines 2018; WHO" },
-    "viralLoad": { "copiesPerMl": 1000, "source": "Kenya ART Guidelines 2022; WHO 2021" }
+    "bloodPressure": {
+      "abnormalSystolic": 140,
+      "abnormalDiastolic": 90,
+      "redFlagSystolic": 180,
+      "redFlagDiastolic": 110,
+      "impossibleSystolicAbove": 300,
+      "impossibleSystolicBelow": 50,
+      "source": "Kenya CVD guidelines 2018; WHO HEARTS"
+    },
+    "glucose": {
+      "abnormal": 11.1,
+      "redFlagHigh": 20.0,
+      "redFlagLow": 3.9,
+      "impossibleAbove": 60.0,
+      "source": "Kenya diabetes guidelines 2018; WHO"
+    },
+    "viralLoad": {
+      "copiesPerMl": 1000,
+      "source": "Kenya ART Guidelines 2022; WHO 2021"
+    }
   },
   "consent": {
     "sw": "Kliniki yako inaweza kukutumia vikumbusho kwa SMS na programu. Ujumbe hautataja hali yako, dawa au matokeo. Unaweza kusitisha wakati wowote kwa kujibu SIMAMA. Taarifa zako zinalindwa na Sheria ya Ulinzi wa Data ya 2019.",
     "en": "Your clinic may send you reminders by SMS and in the app. A message never names your condition, medicines or results. You can stop at any time by replying STOP. Your information is protected under the Data Protection Act 2019."
   },
   "templates": {
-    "clinic-wants-to-see-you": { "sw": "Kliniki yako ingependa kukuona. Jibu 1 kuchagua siku, au piga {ussd}.", "en": "Your clinic would like to see you. Reply 1 to choose a day, or dial {ussd}." },
-    "visit-reminder":          { "sw": "Una miadi {day}. Jibu 2 ikiwa hutaweza kufika.", "en": "You have an appointment on {day}. Reply 2 if you cannot make it." },
-    "day-chosen":              { "sw": "Asante. Umechagua {day}. Kliniki yako itathibitisha.", "en": "Thank you. You chose {day}. Your clinic will confirm." },
-    "we-will-call-you":        { "sw": "Asante. Mtu kutoka kliniki yako atakupigia simu.", "en": "Thank you. Someone from your clinic will call you." },
-    "sign-in-code":            { "sw": "Nambari yako ni {code}. Inaisha baada ya dakika 10.", "en": "Your code is {code}. It expires in 10 minutes." },
-    "welcome":                 { "sw": "Utapata vikumbusho kutoka kliniki yako kwa SMS. Jibu SIMAMA kusitisha wakati wowote.", "en": "You will get reminders from your clinic by SMS. Reply STOP to stop at any time." },
-    "opted-out":               { "sw": "Hutapata ujumbe zaidi. Kliniki yako bado inaweza kukupigia simu.", "en": "You will not get more messages. Your clinic can still reach you by phone." },
-    "push-update":             { "sw": "Una taarifa mpya.", "en": "You have an update." }
+    "clinic-wants-to-see-you": {
+      "sw": "Kliniki yako ingependa kukuona. Jibu 1 kuchagua siku, au piga {ussd}.",
+      "en": "Your clinic would like to see you. Reply 1 to choose a day, or dial {ussd}."
+    },
+    "visit-reminder": {
+      "sw": "Una miadi {day}. Jibu 2 ikiwa hutaweza kufika.",
+      "en": "You have an appointment on {day}. Reply 2 if you cannot make it."
+    },
+    "day-chosen": {
+      "sw": "Asante. Umechagua {day}. Kliniki yako itathibitisha.",
+      "en": "Thank you. You chose {day}. Your clinic will confirm."
+    },
+    "we-will-call-you": {
+      "sw": "Asante. Mtu kutoka kliniki yako atakupigia simu.",
+      "en": "Thank you. Someone from your clinic will call you."
+    },
+    "sign-in-code": {
+      "sw": "Nambari yako ni {code}. Inaisha baada ya dakika 10.",
+      "en": "Your code is {code}. It expires in 10 minutes."
+    },
+    "welcome": {
+      "sw": "Utapata vikumbusho kutoka kliniki yako kwa SMS. Jibu SIMAMA kusitisha wakati wowote.",
+      "en": "You will get reminders from your clinic by SMS. Reply STOP to stop at any time."
+    },
+    "opted-out": {
+      "sw": "Hutapata ujumbe zaidi. Kliniki yako bado inaweza kukupigia simu.",
+      "en": "You will not get more messages. Your clinic can still reach you by phone."
+    },
+    "push-update": {
+      "sw": "Una taarifa mpya.",
+      "en": "You have an update."
+    }
   },
   "ussd": {
-    "menu":        { "sw": "Kliniki yako\n1. Miadi yangu ijayo\n2. Chagua siku nyingine\n3. Nipigie simu", "en": "Your clinic\n1. My next visit\n2. Choose another day\n3. Call me back" },
-    "next-visit":  { "sw": "Miadi yako ijayo: {day}.", "en": "Your next visit: {day}." },
-    "choose-day":  { "sw": "Chagua siku:\n1. {d1}\n2. {d2}\n3. {d3}", "en": "Choose a day:\n1. {d1}\n2. {d2}\n3. {d3}" },
-    "confirm-day": { "sw": "Thibitisha {day}?\n1. Ndiyo\n2. Hapana", "en": "Confirm {day}?\n1. Yes\n2. No" },
-    "day-saved":   { "sw": "Asante. Umechagua {day}. Kliniki yako itathibitisha.", "en": "Thank you. You chose {day}. Your clinic will confirm." },
-    "call-back":   { "sw": "Asante. Mtu kutoka kliniki yako atakupigia.", "en": "Thank you. Someone from your clinic will call you." },
-    "cancelled":   { "sw": "Hakuna kilichobadilika.", "en": "Nothing was changed." },
-    "stop-word":   { "sw": "SIMAMA", "en": "STOP" }
+    "menu": {
+      "sw": "Kliniki yako\n1. Miadi yangu ijayo\n2. Chagua siku nyingine\n3. Nipigie simu",
+      "en": "Your clinic\n1. My next visit\n2. Choose another day\n3. Call me back"
+    },
+    "next-visit": {
+      "sw": "Miadi yako ijayo: {day}.",
+      "en": "Your next visit: {day}."
+    },
+    "choose-day": {
+      "sw": "Chagua siku:\n1. {d1}\n2. {d2}\n3. {d3}",
+      "en": "Choose a day:\n1. {d1}\n2. {d2}\n3. {d3}"
+    },
+    "confirm-day": {
+      "sw": "Thibitisha {day}?\n1. Ndiyo\n2. Hapana",
+      "en": "Confirm {day}?\n1. Yes\n2. No"
+    },
+    "day-saved": {
+      "sw": "Asante. Umechagua {day}. Kliniki yako itathibitisha.",
+      "en": "Thank you. You chose {day}. Your clinic will confirm."
+    },
+    "call-back": {
+      "sw": "Asante. Mtu kutoka kliniki yako atakupigia.",
+      "en": "Thank you. Someone from your clinic will call you."
+    },
+    "cancelled": {
+      "sw": "Hakuna kilichobadilika.",
+      "en": "Nothing was changed."
+    },
+    "stop-word": {
+      "sw": "SIMAMA",
+      "en": "STOP"
+    }
   },
-  "denyList": ["HIV", "VVU", "ukimwi", "AIDS", "ART", "ARV", "CCC", "comprehensive care", "viral", "virusi", "CD4", "TB", "kifua kikuu", "pressure", "shinikizo", "hypertension", "diabetes", "kisukari", "sukari", "sugar", "insulin", "metformin", "dolutegravir", "amlodipine", "result", "matokeo", "positive", "clinic type", "PMTCT", "PrEP", "tiba"],
+  "denyList": [
+    "HIV",
+    "VVU",
+    "ukimwi",
+    "AIDS",
+    "ART",
+    "ARV",
+    "CCC",
+    "comprehensive care",
+    "viral",
+    "virusi",
+    "CD4",
+    "TB",
+    "kifua kikuu",
+    "pressure",
+    "shinikizo",
+    "hypertension",
+    "diabetes",
+    "kisukari",
+    "sukari",
+    "sugar",
+    "insulin",
+    "metformin",
+    "dolutegravir",
+    "amlodipine",
+    "result",
+    "matokeo",
+    "positive",
+    "clinic type",
+    "PMTCT",
+    "PrEP",
+    "tiba"
+  ],
   "templatesReviewedBySpeaker": false
 }

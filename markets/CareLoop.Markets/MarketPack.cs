@@ -15,6 +15,10 @@ public sealed record MarketPack
     public required string TimeZone { get; init; }
     public required IReadOnlyList<string> Languages { get; init; }
     public required string DefaultLanguage { get; init; }
+    /// <summary>How each language names itself, for screens and prompts; the core never spells a language name (EC-MKT-04).</summary>
+    public IReadOnlyDictionary<string, string> LanguageNames { get; init; } = new Dictionary<string, string>();
+    public string LanguageName(string code) => LanguageNames.GetValueOrDefault(code, code);
+    public string LanguageList() => string.Join(", ", Languages.Select(l => $"{LanguageName(l)} ({l})"));
     public required IReadOnlyList<string> EmergencyNumbers { get; init; }
     public required PhoneRules Phone { get; init; }
     public required IReadOnlyList<string> IdTypes { get; init; }
@@ -67,8 +71,15 @@ public sealed record MarketPack
         return null;
     }
 
-    private static string Fold(string s) =>
-        new(s.Normalize(System.Text.NormalizationForm.FormD).Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray());
+    // A table, not Normalize(FormD): the repository runs with InvariantGlobalization, where Normalize leaves non-ASCII text unchanged (EC-MKT-05).
+    private const string Marked = "àáâãäèéêëìíîïòóôõöùúûüñǹńýÿẹọṣịụṅḿç";
+    private const string Plain = "aaaaaeeeeiiiiooooouuuunnnyyeosiunmc";
+
+    /// <summary>Lower-cases and strips tone marks and dots, so "Yorùbá" and "yoruba" compare equal.</summary>
+    public static string FoldMarks(string s) =>
+        new(s.ToLowerInvariant().Where(c => c is < '\u0300' or > '\u036F').Select(c => Marked.IndexOf(c) is var i and >= 0 ? Plain[i] : c).ToArray());
+
+    private static string Fold(string s) => FoldMarks(s);
 
     /// <summary>GSM-7 fits 160 characters a segment; any character outside it (Yoruba dots and tones, isiZulu is fine) forces UCS-2 at 70 (EC-MKT-01).</summary>
     public static int SmsSegments(string text)
