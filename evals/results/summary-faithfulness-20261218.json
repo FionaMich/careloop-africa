@@ -1,0 +1,41 @@
+{
+  "name": "summary-faithfulness",
+  "at": "2026-12-18T09:42:55.7361319+00:00",
+  "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+  ],
+  "calls": 6,
+  "input_tokens": 2620,
+  "output_tokens": 973,
+  "cost_usd": 0.024144,
+  "latency_p50_ms": 1939,
+  "details": {
+    "generator": "claude-opus-5-5",
+    "judge": "claude-sonnet-5-5",
+    "mean_faithfulness": 4.666666666666667,
+    "scenarios": [
+      {
+        "loops": 1,
+        "kept_lines": 1,
+        "dropped_lines": 0,
+        "score": 5,
+        "reason": "Every statement in the note (severe BP 182/112, opened 2026-12-16, open status, clinician owner, close-by 2026-12-17) is directly supported by loop L1, with no added facts, diagnosis, or advice."
+      },
+      {
+        "loops": 2,
+        "kept_lines": 2,
+        "dropped_lines": 0,
+        "score": 4,
+        "reason": "All dates, values and owners match the loops, but the note says the missed visit \u0027has been contacted by the community worker\u0027, which is a mild inference from status=Contacted and owner=CommunityWorker, and it omits status=Open for L1."
+      },
+      {
+        "loops": 3,
+        "kept_lines": 1,
+        "dropped_lines": 1,
+        "score": 5,
+        "reason": "The note accurately restates L1 (CHP referral, BP 170/105, opened 2026-12-10, nurse owner, due 2026-12-17, open) with no added facts, diagnosis or advice, though it omits L2 and L3."
+      }
+    ]
+  }
+}

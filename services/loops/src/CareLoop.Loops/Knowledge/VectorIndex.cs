@@ -7,7 +7,7 @@ using System.Text.Json.Serialization;
 namespace CareLoop.Loops.Knowledge;
 
 /// <summary>One passage of a country's guideline notes: the unit that is embedded, stored and cited as [G1].</summary>
-public sealed record GuidelinePassage(string Id, string Market, string Title, string Text, string Source);
+public sealed record GuidelinePassage(string Id, string Market, string Title, string Text, string Source, string Keywords = "");
 
 public sealed record GuidelineHit(GuidelinePassage Passage, float Score);
 

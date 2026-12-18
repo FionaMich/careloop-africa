@@ -14,6 +14,7 @@ public sealed class LoopsDb(DbContextOptions<LoopsDb> options) : CareLoopDbConte
     public DbSet<Rule> Rules => Set<Rule>();
     public DbSet<LoopSummaryRecord> Summaries => Set<LoopSummaryRecord>();
     public DbSet<AiEvent> AiEvents => Set<AiEvent>();
+    public DbSet<StallReviewRecord> StallReviews => Set<StallReviewRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -64,6 +65,21 @@ public sealed class LoopsDb(DbContextOptions<LoopsDb> options) : CareLoopDbConte
                 new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<IReadOnlyList<SummaryLine>>((a, b) => a!.SequenceEqual(b!), v => v.Aggregate(0, (h, s) => HashCode.Combine(h, s)), v => v.ToList()));
             e.HasIndex(s => s.PatientRef);
         });
-        modelBuilder.Entity<AiEvent>(e => e.Property(a => a.Decision).HasMaxLength(20));
+        modelBuilder.Entity<AiEvent>(e =>
+        {
+            e.Property(a => a.Decision).HasMaxLength(20);
+            e.Property(a => a.CostUsd).HasPrecision(12, 6);
+            e.HasIndex(a => a.At);
+        });
+        modelBuilder.Entity<StallReviewRecord>(e =>
+        {
+            e.Property(s => s.Status).HasConversion<string>().HasMaxLength(12);
+            e.Property(s => s.ProposedAction).HasMaxLength(24);
+            e.Property(s => s.RuleKey).HasMaxLength(40);
+            e.Property(s => s.RuleProposedValue).HasPrecision(12, 2);
+            e.Property(s => s.Why).HasMaxLength(400);
+            e.Property(s => s.RuleWhy).HasMaxLength(400);
+            e.HasIndex(s => s.LoopId);
+        });
     }
 }

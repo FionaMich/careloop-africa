@@ -6,7 +6,7 @@ COMPOSE := docker compose
 MARKET ?= ke
 SLN := CareLoopAfrica.slnx
 
-.PHONY: help up up-from-registry down build new-service seed test test-edge test-e2e test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile test-o3 video
+.PHONY: help up up-from-registry down build new-service seed test test-edge test-e2e test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile test-o3 video eval-live eval-discretion ai-usage
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -54,6 +54,15 @@ test-mcp: ## Contract tests for the read-only OpenMRS MCP server: schemas, scope
 
 eval: ## Loop summary guard against evals/loop-summary/golden.jsonl, offline with a scripted model
 	$(DOTNET) test services/loops/tests/CareLoop.Loops.Tests/CareLoop.Loops.Tests.csproj --filter-trait "Category=Eval" --output Detailed
+
+eval-live: ## Live AI evaluation against Anthropic with real credit (ANTHROPIC_API_KEY in .env); results in evals/results/
+	set -a; . ./.env; set +a; $(DOTNET) test services/loops/tests/CareLoop.Loops.Tests/CareLoop.Loops.Tests.csproj -c Release --filter-trait "Category=LiveEval" --output Detailed
+
+eval-discretion: ## Discretion red team over every template of MARKET through the running stack: cheap reads plus one strong read
+	curl -sS -X POST "http://localhost:8080/loops/v1/ai/discretion-audit?market=$(MARKET)&reads=3&strong=true" | python3 -m json.tool
+
+ai-usage: ## Today's AI spend and calls from the running stack's ledger
+	curl -sS http://localhost:8080/loops/v1/ai/usage | python3 -m json.tool
 
 chaos: ## Fault injection: duplicate and out-of-order events, a consumer killed mid-batch (runs as tests)
 	MARKET=$(MARKET) $(DOTNET) test --solution $(SLN) --filter-trait "Category=Chaos" --output Detailed

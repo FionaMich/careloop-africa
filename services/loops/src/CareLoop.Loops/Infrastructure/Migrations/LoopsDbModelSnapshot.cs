@@ -254,6 +254,11 @@ namespace CareLoop.Loops.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("at");
 
+                    b.Property<decimal>("CostUsd")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("cost_usd");
+
                     b.Property<string>("Decision")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -303,6 +308,9 @@ namespace CareLoop.Loops.Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_ai_events");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_ai_events_at");
 
                     b.ToTable("ai_events", (string)null);
                 });
@@ -362,6 +370,80 @@ namespace CareLoop.Loops.Infrastructure.Migrations
                         .HasDatabaseName("ix_summaries_patient_ref");
 
                     b.ToTable("summaries", (string)null);
+                });
+
+            modelBuilder.Entity("CareLoop.Loops.Summary.StallReviewRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<string>("DecidedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid>("LoopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("loop_id");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("model");
+
+                    b.Property<string>("ProposedAction")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("proposed_action");
+
+                    b.Property<string>("RuleKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("rule_key");
+
+                    b.Property<decimal?>("RuleProposedValue")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("rule_proposed_value");
+
+                    b.Property<string>("RuleWhy")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("rule_why");
+
+                    b.Property<int>("StalledAtStep")
+                        .HasColumnType("integer")
+                        .HasColumnName("stalled_at_step");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Why")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("why");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stall_reviews");
+
+                    b.HasIndex("LoopId")
+                        .HasDatabaseName("ix_stall_reviews_loop_id");
+
+                    b.ToTable("stall_reviews", (string)null);
                 });
 
             modelBuilder.Entity("CareLoop.Platform.Messaging.ProcessedEvent", b =>

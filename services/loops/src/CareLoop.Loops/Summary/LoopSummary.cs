@@ -39,6 +39,8 @@ public sealed class AiEvent
     public int InputTokens { get; init; }
     public int OutputTokens { get; init; }
     public int LatencyMs { get; init; }
+    /// <summary>Priced from the token counts at the rates in <see cref="AiCosts"/>; the daily budget sums this column.</summary>
+    public decimal CostUsd { get; init; }
     public required string Decision { get; init; }
     public Guid? SummaryId { get; init; }
 }

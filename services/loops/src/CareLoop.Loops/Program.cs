@@ -26,9 +26,10 @@ var modelOptions = builder.Configuration.GetSection(SummaryModelOptions.Section)
 builder.Services.AddSingleton(modelOptions);
 // The key comes from user-secrets or the environment, never from a file in the repository. Without it the panel shows the plain list.
 var apiKey = builder.Configuration["Anthropic:ApiKey"] ?? builder.Configuration["ANTHROPIC_API_KEY"];
-builder.Services.AddSingleton<ILoopSummaryModel>(_ => string.IsNullOrWhiteSpace(apiKey) || modelOptions.Provider != "anthropic"
-    ? new UnavailableSummaryModel()
-    : new AnthropicSummaryModel(new AnthropicClient { ApiKey = apiKey, Timeout = TimeSpan.FromSeconds(60), MaxRetries = 1 }, modelOptions));
+var anthropic = string.IsNullOrWhiteSpace(apiKey) || modelOptions.Provider != "anthropic" ? null : new AnthropicClient { ApiKey = apiKey, Timeout = TimeSpan.FromSeconds(60), MaxRetries = 1 };
+builder.Services.AddSingleton<ILoopSummaryModel>(_ => anthropic is null ? new UnavailableSummaryModel() : new AnthropicSummaryModel(anthropic, modelOptions));
+builder.Services.AddSingleton<IJsonModel>(_ => anthropic is null ? new UnavailableJsonModel() : new AnthropicJsonModel(anthropic, modelOptions));
+builder.Services.AddScoped<AiBudget>();
 
 // Retrieval: guideline passages embedded and stored per market. Local hashing and memory by default; Qdrant in Compose; Voyage only with a key.
 var knowledge = builder.Configuration.GetSection(KnowledgeOptions.Section).Get<KnowledgeOptions>() ?? new KnowledgeOptions();
@@ -47,7 +48,7 @@ else
 
 if (!string.IsNullOrWhiteSpace(knowledge.QdrantUrl))
 {
-    builder.Services.AddHttpClient<IVectorIndex, QdrantIndex>(c => { c.BaseAddress = new Uri(knowledge.QdrantUrl.TrimEnd('/') + "/"); c.Timeout = TimeSpan.FromSeconds(10); });
+    builder.Services.AddHttpClient<IVectorIndex, QdrantIndex>(c => { c.BaseAddress = new Uri(knowledge.QdrantUrl.TrimEnd('/') + "/"); c.Timeout = TimeSpan.FromSeconds(30); });
 }
 else
 {
@@ -60,6 +61,7 @@ builder.Services.AddHostedService<GuidelineIndexer>();
 var app = builder.Build();
 app.MapCareLoopDefaults().MapLoopsApi();
 app.MapWorklistPage();
+app.MapAiPages();
 
 await app.RunAsync();
 return 0;

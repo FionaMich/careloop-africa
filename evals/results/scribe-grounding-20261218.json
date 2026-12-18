@@ -1,0 +1,65 @@
+{
+  "name": "scribe-grounding",
+  "at": "2026-12-18T09:46:14.9784086+00:00",
+  "models": [
+    "claude-opus-5-5"
+  ],
+  "calls": 5,
+  "input_tokens": 4931,
+  "output_tokens": 652,
+  "cost_usd": 0.032764,
+  "latency_p50_ms": 1641,
+  "details": {
+    "known_vitals": 20,
+    "recovered": 20,
+    "recall": 1,
+    "values_dropped_by_guard": 1,
+    "accounts": [
+      {
+        "language": "en",
+        "expected": 5,
+        "recovered": 5,
+        "dropped": [],
+        "flags": [
+          "Blood pressure at or above the red-flag threshold 180/110 (Kenya CVD guidelines 2018; WHO HEARTS)"
+        ]
+      },
+      {
+        "language": "en",
+        "expected": 4,
+        "recovered": 4,
+        "dropped": [],
+        "flags": []
+      },
+      {
+        "language": "en",
+        "expected": 4,
+        "recovered": 4,
+        "dropped": [],
+        "flags": [
+          "Glucose above target 11.1 mmol/L (Kenya diabetes guidelines 2018; WHO)"
+        ]
+      },
+      {
+        "language": "en",
+        "expected": 3,
+        "recovered": 3,
+        "dropped": [
+          "follow-up=1 not in the text"
+        ],
+        "flags": [
+          "High fever"
+        ]
+      },
+      {
+        "language": "sw",
+        "expected": 4,
+        "recovered": 4,
+        "dropped": [],
+        "flags": [
+          "Blood pressure above target 140/90 (Kenya CVD guidelines 2018; WHO HEARTS)"
+        ]
+      }
+    ]
+  }
+}

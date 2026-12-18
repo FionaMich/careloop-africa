@@ -6,9 +6,12 @@ namespace CareLoop.Loops.Knowledge;
 /// <summary>Reads <c>markets/&lt;code&gt;/guidelines.md</c>: one passage per <c>##</c> heading, the heading's slug as its id.</summary>
 public static class GuidelineStore
 {
-    public static IReadOnlyList<GuidelinePassage> Load(MarketPack pack, string? marketsDir = null)
+    public static IReadOnlyList<GuidelinePassage> Load(MarketPack pack, string? marketsDir = null) => LoadFile(pack, "guidelines.md", marketsDir);
+
+    /// <summary>Any passage file of the pack: guidelines.md explains the rules to clinicians, patient-guide.md answers patients.</summary>
+    public static IReadOnlyList<GuidelinePassage> LoadFile(MarketPack pack, string file, string? marketsDir = null)
     {
-        var path = Path.Combine(MarketPack.MarketsDir(marketsDir), pack.Code, "guidelines.md");
+        var path = Path.Combine(MarketPack.MarketsDir(marketsDir), pack.Code, file);
         return File.Exists(path) ? Parse(File.ReadAllText(path), pack.Code) : [];
     }
 
@@ -22,8 +25,10 @@ public static class GuidelineStore
             if (title is null) return;
             var lines = body.Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
             var source = lines.FirstOrDefault(l => l.StartsWith("Source:", StringComparison.Ordinal))?["Source:".Length..].Trim() ?? "";
-            var text = string.Join(' ', lines.Where(l => !l.StartsWith("Source:", StringComparison.Ordinal)));
-            if (text.Length > 0) passages.Add(new GuidelinePassage(Slug(title), market, title, text, source));
+            // Keywords in the pack's other languages are embedded with the passage so a question in a local language finds an English passage; they are never shown.
+            var keywords = lines.FirstOrDefault(l => l.StartsWith("Keywords:", StringComparison.Ordinal))?["Keywords:".Length..].Trim() ?? "";
+            var text = string.Join(' ', lines.Where(l => !l.StartsWith("Source:", StringComparison.Ordinal) && !l.StartsWith("Keywords:", StringComparison.Ordinal)));
+            if (text.Length > 0) passages.Add(new GuidelinePassage(Slug(title), market, title, text, source, keywords));
         }
 
         foreach (var line in markdown.Split('\n'))
@@ -51,22 +56,32 @@ public static class GuidelineStore
 public sealed class GuidelineRetriever(IEmbedder embedder, IVectorIndex index, MarketPack pack)
 {
     public string Collection => $"guidelines-{pack.Code}";
+    /// <summary>The patient guide lives in its own collection so a patient question never retrieves a clinician rule note.</summary>
+    public string GuideCollection => $"patient-guide-{pack.Code}";
     public IEmbedder Embedder => embedder;
     public IVectorIndex Index => index;
 
-    public async Task<int> IndexAsync(IReadOnlyList<GuidelinePassage> passages, CancellationToken ct)
+    public Task<int> IndexAsync(IReadOnlyList<GuidelinePassage> passages, CancellationToken ct) => IndexAsync(Collection, passages, ct);
+
+    public async Task<int> IndexAsync(string collection, IReadOnlyList<GuidelinePassage> passages, CancellationToken ct)
     {
-        await index.EnsureCollectionAsync(Collection, embedder.Dimensions, ct);
+        await index.EnsureCollectionAsync(collection, embedder.Dimensions, ct);
         if (passages.Count == 0) return 0;
-        var vectors = await embedder.EmbedAsync(passages.Select(p => $"{p.Title}. {p.Text}").ToList(), ct);
-        await index.UpsertAsync(Collection, passages.Zip(vectors).Select(z => (z.First, z.Second)).ToList(), ct);
+        var vectors = await embedder.EmbedAsync(passages.Select(p => $"{p.Title}. {p.Text} {p.Keywords}").ToList(), ct);
+        // Batches of twelve: one large upsert on a slow laptop disk can outlast the client timeout (EC-AI-04 keeps it idempotent).
+        foreach (var batch in passages.Zip(vectors).Select(z => (z.First, z.Second)).Chunk(12))
+        {
+            await index.UpsertAsync(collection, batch, ct);
+        }
         return passages.Count;
     }
 
-    public async Task<IReadOnlyList<GuidelineHit>> SearchAsync(string query, int limit, CancellationToken ct)
+    public Task<IReadOnlyList<GuidelineHit>> SearchAsync(string query, int limit, CancellationToken ct) => SearchAsync(Collection, query, limit, ct);
+
+    public async Task<IReadOnlyList<GuidelineHit>> SearchAsync(string collection, string query, int limit, CancellationToken ct)
     {
         var vector = (await embedder.EmbedAsync([query], ct))[0];
-        return await index.SearchAsync(Collection, vector, limit, ct);
+        return await index.SearchAsync(collection, vector, limit, ct);
     }
 
     /// <summary>What is embedded for a loop: its type, reason and value. Never the patient reference or anything from the record (EC-AI-03).</summary>
@@ -100,13 +115,18 @@ public sealed class GuidelineIndexer(GuidelineRetriever retriever, MarketPack pa
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        var passages = GuidelineStore.Load(pack);
         for (var attempt = 1; attempt <= 6 && !ct.IsCancellationRequested; attempt++)
         {
             try
             {
-                var n = await retriever.IndexAsync(passages, ct);
-                logger.LogInformation("Guideline index {Collection}: {Count} passages in {Kind} with {Model}", retriever.Collection, n, retriever.Index.Kind, retriever.Embedder.Model);
+                // Every pack is indexed, the current market first: the other markets' collections cost nothing and a MARKET switch needs no reindex.
+                foreach (var code in MarketPack.Codes().OrderBy(c => c == pack.Code ? 0 : 1))
+                {
+                    var other = code == pack.Code ? pack : MarketPack.Load(code);
+                    var n = await retriever.IndexAsync($"guidelines-{code}", GuidelineStore.Load(other), ct);
+                    var g = await retriever.IndexAsync($"patient-guide-{code}", GuidelineStore.LoadFile(other, "patient-guide.md"), ct);
+                    logger.LogInformation("Guideline index {Market}: {Count} guideline passages, {Guide} patient guide passages, in {Kind} with {Model}", code, n, g, retriever.Index.Kind, retriever.Embedder.Model);
+                }
                 return;
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)

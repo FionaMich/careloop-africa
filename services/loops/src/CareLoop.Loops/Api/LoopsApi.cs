@@ -36,6 +36,8 @@ public static class LoopsApi
         v1.MapGet("/guidelines/search", Guidelines);
         v1.MapPost("/summaries/{id:guid}/approve", (Guid id, [FromBody] Decision d, LoopsDb db, TimeProvider clock, CancellationToken ct) => Decide(id, d, SummaryStatus.Approved, db, clock, ct));
         v1.MapPost("/summaries/{id:guid}/discard", (Guid id, [FromBody] Decision d, LoopsDb db, TimeProvider clock, CancellationToken ct) => Decide(id, d, SummaryStatus.Discarded, db, clock, ct));
+        v1.MapAiApi();
+        v1.MapHelperApi();
         v1.MapGet("/market", (MarketPack pack) => Results.Ok(new { pack.Code, pack.Country, pack.Languages, pack.DefaultLanguage, pack.EmergencyNumbers, pack.TimeZone, pack.CommunityWorkerTitle, pack.UssdCode, pack.Record, pack.Law }));
         return v1;
     }
@@ -92,7 +94,7 @@ public static class LoopsApi
     private static async Task<IResult> Tick(IServiceProvider services, CancellationToken ct) => Results.Ok(new { published = await LoopClock.TickAsync(services, ct) });
 
     /// <summary>One model call with a call card. Patient identity comes from the route the clinician opened, never from the model.</summary>
-    private static async Task<IResult> DraftSummary(string patientRef, LoopsDb db, ILoopSummaryModel model, SummaryModelOptions options, GuidelineRetriever retriever, KnowledgeOptions knowledge, TimeProvider clock, ILogger<LoopSummaryRecord> logger, CancellationToken ct)
+    private static async Task<IResult> DraftSummary(string patientRef, LoopsDb db, ILoopSummaryModel model, SummaryModelOptions options, GuidelineRetriever retriever, KnowledgeOptions knowledge, AiBudget budget, TimeProvider clock, ILogger<LoopSummaryRecord> logger, CancellationToken ct)
     {
         var loops = await db.Loops.AsNoTracking().Where(l => l.PatientRef == patientRef && l.Status != LoopStatus.Closed).OrderBy(l => l.SeverityRank).ToListAsync(ct);
         var input = LoopSummaryGuard.Input(loops);
@@ -113,6 +115,13 @@ public static class LoopsApi
             record = new LoopSummaryRecord { PatientRef = patientRef, Status = SummaryStatus.Fallback, Lines = LoopSummaryGuard.PlainList(input), Model = "none", GuidelineRefs = refs, CreatedAt = now };
             db.AiEvents.Add(new AiEvent { At = now, UseCase = "loop-summary", Model = "none", Provider = "none", Region = "local", LoopTokens = tokens, Decision = "fallback", SummaryId = record.Id });
         }
+        else if (!await budget.HasRoomAsync(ct))
+        {
+            // The day's spend cap is reached: the plain list, like a model outage, and a line for the runbook (EC-AI-06).
+            logger.LogWarning("AI daily budget reached; loop summary served as the plain list (runbook: ai-budget-reached)");
+            record = new LoopSummaryRecord { PatientRef = patientRef, Status = SummaryStatus.Fallback, Lines = LoopSummaryGuard.PlainList(input), Model = options.LoopSummary, GuidelineRefs = refs, CreatedAt = now };
+            db.AiEvents.Add(new AiEvent { At = now, UseCase = "loop-summary", Model = options.LoopSummary, Provider = options.Provider, Region = options.InferenceGeo, LoopTokens = tokens, Decision = "over-budget", SummaryId = record.Id });
+        }
         else
         {
             try
@@ -120,7 +129,7 @@ public static class LoopsApi
                 var result = await model.SummariseAsync(input, ct);
                 var (lines, dropped) = LoopSummaryGuard.Filter(result.Text, input);
                 record = new LoopSummaryRecord { PatientRef = patientRef, Status = SummaryStatus.Draft, Lines = lines, DroppedLines = dropped, Model = result.Model, GuidelineRefs = refs, CreatedAt = now };
-                db.AiEvents.Add(new AiEvent { At = now, UseCase = "loop-summary", Model = result.Model, Provider = result.Provider, Region = result.Region, LoopTokens = tokens, InputTokens = result.InputTokens, OutputTokens = result.OutputTokens, LatencyMs = result.LatencyMs, Decision = "drafted", SummaryId = record.Id });
+                db.AiEvents.Add(budget.Record("loop-summary", result, tokens, "drafted", record.Id));
             }
             catch (ModelUnavailableException e)
             {
