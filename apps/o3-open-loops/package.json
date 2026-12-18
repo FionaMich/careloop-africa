@@ -21,7 +21,7 @@
     "@openmrs/esm-framework": "next",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3",
-    "webpack": "^5",
+    "webpack": "5.105.3",
     "webpack-cli": "^6"
   }
 }
