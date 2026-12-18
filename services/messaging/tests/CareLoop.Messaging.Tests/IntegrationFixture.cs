@@ -1,3 +1,4 @@
+using CareLoop.Markets;
 using System.Collections.Concurrent;
 using CareLoop.Platform.Messaging;
 using CareLoop.Messaging.Infrastructure;
@@ -35,7 +36,14 @@ public sealed class IntegrationFixture : IAsyncLifetime
     public const string Database = "messaging";
     public const string ProbeQueue = "messaging.probe";
     public const string CallbackToken = "test-callback-token";
-    public const string ApproverPhone = "0700000999";
+    public static readonly string ApproverPhone = NationalPhone(999);
+
+    /// <summary>A synthetic mobile number in the national format of the market under test, so the suite runs for every pack.</summary>
+    public static string NationalPhone(int n)
+    {
+        var rules = MarketPack.Current().Phone;
+        return rules.TrunkPrefix + rules.MobilePrefixes.Split('|')[0] + n.ToString().PadLeft(rules.NationalLength - 1, '0');
+    }
     private const string AppPassword = "app-test";
     private const string MigratorPassword = "migrator-test";
 

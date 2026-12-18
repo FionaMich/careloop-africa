@@ -14,7 +14,7 @@ public sealed class SignInCodeTests(IntegrationFixture fixture)
         var ct = TestContext.Current.CancellationToken;
         using var client = fixture.App.CreateClient();
         var patientRef = $"otp-limit-{Guid.NewGuid():N}";
-        var phone = MarketPack.Load("ke").Phone.ToE164("0700000" + Random.Shared.Next(600, 999))!; // a national-format synthetic number; the pack adds the country code
+        var phone = MarketPack.Current().Phone.ToE164(IntegrationFixture.NationalPhone(Random.Shared.Next(600, 999)))!; // a national-format synthetic number; the pack adds the country code
         var consent = await client.PutAsJsonAsync($"/v1/consents/{patientRef}", new { phone, language = "en", disclosureRecorded = true }, ct);
         Assert.True(consent.IsSuccessStatusCode, $"consent: {consent.StatusCode}");
 

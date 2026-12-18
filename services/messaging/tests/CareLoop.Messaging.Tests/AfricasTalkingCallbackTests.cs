@@ -150,7 +150,7 @@ public sealed class AfricasTalkingCallbackTests(IntegrationFixture fixture)
     private static async Task<(string PatientRef, string Phone)> ConsentedPatientAsync(HttpClient client, CancellationToken ct)
     {
         var patientRef = $"at-{Guid.NewGuid():N}";
-        var phone = MarketPack.Load("ke").Phone.ToE164("07000" + Random.Shared.Next(10000, 99999))!;
+        var phone = MarketPack.Current().Phone.ToE164(IntegrationFixture.NationalPhone(Random.Shared.Next(10000, 99999)))!;
         var consent = await client.PutAsJsonAsync($"/v1/consents/{patientRef}", new { phone, language = "en", disclosureRecorded = true }, ct);
         Assert.True(consent.IsSuccessStatusCode, $"consent: {consent.StatusCode}");
         return (patientRef, phone);

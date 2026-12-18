@@ -93,10 +93,41 @@ jobs:
           name: test-results
           path: artifacts/
 
+  countries:
+    name: build and test, ${{ matrix.market }}
+    runs-on: ubuntu-latest
+    needs: guards
+    strategy:
+      fail-fast: false
+      matrix:
+        market: [za, ng]
+    env:
+      MARKET: ${{ matrix.market }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore CareLoopAfrica.slnx
+      - run: dotnet build CareLoopAfrica.slnx -c Release --no-restore --nologo
+      - name: edge-case report for this country
+        run: |
+          set -o pipefail
+          mkdir -p artifacts
+          dotnet test --solution CareLoopAfrica.slnx -c Release --no-build --filter-trait "Category=EdgeCase" --output Detailed --ignore-exit-code 8 | tee artifacts/edge-cases-${{ matrix.market }}.log
+          { echo "### Country: ${{ matrix.market }}"; scripts/edge-case-report.sh artifacts/edge-cases-${{ matrix.market }}.log; } >> "$GITHUB_STEP_SUMMARY"
+      - name: unit and integration tests for this country
+        run: dotnet test --solution CareLoopAfrica.slnx -c Release --no-build --report-xunit-trx --results-directory artifacts/tests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-${{ matrix.market }}
+          path: artifacts/
+
   images:
     name: container images
     runs-on: ubuntu-latest
-    needs: dotnet
+    needs: [dotnet, countries]
     permissions:
       contents: read
       packages: write
