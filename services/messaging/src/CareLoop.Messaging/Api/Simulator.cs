@@ -116,9 +116,9 @@ public static class Simulator
             <ul class="proof"><li><span><b>Discreet by default.</b> No message names a condition, a medicine, a clinic type or a result; a test fails the build if one does (EC-MSG-01)</span></li><li><span><b>Consent first.</b> The first message records consent and how to stop; STOP ends everything at once (EC-MSG-02)</span></li><li><span><b>Every phone counts.</b> The patient needs no app, no data bundle and no smartphone for any step</span></li></ul></div>
         </div>
         </div><script>
-        const $=s=>document.querySelector(s);let market={};let sid=null;let base='';
+        const $=s=>document.querySelector(s);let market={};let sid=null;let base='/messaging';
         // Served straight from this service the API is at /v1; behind the gateway it sits under /messaging.
-        async function load(){let r=await fetch(base+'/v1/simulator/market');if(!r.ok){base='/messaging';r=await fetch(base+'/v1/simulator/market');}market=await r.json();
+        async function load(){let r=await fetch(base+'/v1/simulator/market');if(!r.ok){base='';r=await fetch(base+'/v1/simulator/market');}market=await r.json();
           const langName=l=>{try{return new Intl.DisplayNames([l],{type:'language'}).of(l)||l}catch{return l}};$('#market').innerHTML=`<span class="pill clay">${market.country} (${market.code})</span><span class="pill">USSD ${market.ussdCode}</span>`+market.languages.map(l=>`<span class="pill ok">${langName(l)}</span>`).join('');
           $('#hdr').textContent=`Synthetic data · ${market.country}`;document.querySelector('.where').textContent=`Phone simulator · ${market.country}`;$('#dial').textContent='Dial '+market.ussdCode;$('#ussdCode').textContent='USSD '+market.ussdCode;$('#sender').textContent=market.ussdCode.replace(/[*#]/g,'')+'  ·  Messages';if(!$('#phone').value)$('#phone').value=localStorage.phone||'';inbox();}
         const dayOf=d=>d.toDateString()===new Date().toDateString()?'Today':d.toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'});

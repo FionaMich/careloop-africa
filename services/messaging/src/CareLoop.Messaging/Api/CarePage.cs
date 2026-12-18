@@ -101,7 +101,7 @@ public static class CarePage
           <p class="muted">Synthetic data. Template wording in languages other than English was drafted by the build agent and awaits a speaker's review.</p>
         </main></div><div class="toast" id="toast"></div>
         <script>
-        const $=s=>document.querySelector(s);let base='';let chats=[];let open=null;let templates=[];
+        const $=s=>document.querySelector(s);let base='/messaging';let chats=[];let open=null;let templates=[];
         const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         const me=()=>$('#me').value.trim();$('#me').value=localStorage.deskName||'Nurse Achieng';$('#me').onchange=()=>localStorage.deskName=me();
         const when=d=>{const x=new Date(d);return x.toLocaleDateString([], {day:'numeric',month:'short'})+' '+x.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})};
@@ -142,7 +142,7 @@ public static class CarePage
         $('#draft').onclick=()=>act(()=>post('/campaigns',{templateKey:$('#tpl').value,day:$('#day').value,by:me()}),'Drafted; a second person approves it');
         $('#send').onclick=()=>act(async()=>{await post(`/chats/${encodeURIComponent(open)}/reply`,{by:me(),text:$('#reply').value});$('#reply').value='';$('#left').textContent='300 characters left';},'Reply sent');
         $('#reply').oninput=()=>$('#left').textContent=(300-$('#reply').value.length)+' characters left';$('#day').oninput=preview;$('#tpl').onchange=preview;
-        async function start(){let r=await fetch(base+'/v1/care/templates');if(!r.ok){base='/messaging';r=await fetch(base+'/v1/care/templates');}templates=await r.json();
+        async function start(){let r=await fetch(base+'/v1/care/templates');if(!r.ok){base='';r=await fetch(base+'/v1/care/templates');}templates=await r.json();
           $('#tpl').innerHTML=templates.map(t=>`<option value="${esc(t.key)}">${esc(t.key.replace('campaign-','').replace('-',' '))}</option>`).join('');$('#day').value='Sat 9 Jan';preview();await refresh();setInterval(refresh,5000);}
         start();
         </script></body></html>
