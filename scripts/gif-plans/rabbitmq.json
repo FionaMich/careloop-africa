@@ -1,0 +1,61 @@
+[
+ {
+  "url": "http://localhost:15672/#/",
+  "width": 1120,
+  "height": 700,
+  "wait": 3500,
+  "dir": "REC/rabbitmq",
+  "steps": [
+   "window.__tap=async s=>{const b=document.querySelector(s);if(!b)return false;b.scrollIntoView({block:'center',behavior:'instant'});const r=b.getBoundingClientRect();window.__ripple(r.left+r.width/2,r.top+r.height/2);await new Promise(r=>setTimeout(r,220));b.click();return true};window.__fill=(s,v)=>{const i=document.querySelector(s);if(!i)return false;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,v);i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));return true};'helpers'",
+   {
+    "mark": "RabbitMQ: the broker between the five services. Sign in to the management UI (guest, local only)"
+   },
+   2500,
+   "window.__typeSlow('username','guest',150)",
+   500,
+   "window.__typeSlow('password','guest',150)",
+   800,
+   "window.__tap('input[type=submit]')||window.__tap('button[type=submit]')",
+   5500,
+   {
+    "mark": "Overview: connections, channels, exchanges, queues and the message rates"
+   },
+   7000,
+   "location.hash='#/exchanges';'x'",
+   {
+    "mark": "Exchanges: one per service, each with a dead-letter twin for poison messages"
+   },
+   8000,
+   "location.hash='#/exchanges/%2F/careloop.loops';'x'",
+   {
+    "mark": "careloop.loops: where the loops service publishes. The bindings carry each event to every inbox that wants it"
+   },
+   9000,
+   "location.hash='#/queues';'x'",
+   {
+    "mark": "Queues: an inbox per service. A message delivered twice is applied once"
+   },
+   8000,
+   "location.hash='#/queues/%2F/loops.inbox';'x'",
+   {
+    "mark": "loops.inbox: consumers, acks and the dead-letter route. Phone numbers never travel here, only ids"
+   },
+   9000,
+   "location.hash='#/';'x'",
+   {
+    "mark": "A burst from the phone simulator: the rates move, the queues drain"
+   },
+   14000,
+   "location.hash='#/connections';'x'",
+   {
+    "mark": "Connections: each service holds one connection and a few channels"
+   },
+   7000,
+   "location.hash='#/channels';'x'",
+   {
+    "mark": "Channels: who publishes, who consumes"
+   },
+   6000
+  ]
+ }
+]

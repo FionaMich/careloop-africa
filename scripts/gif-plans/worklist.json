@@ -1,0 +1,70 @@
+[
+ {
+  "url": "http://127.0.0.1:18091/worklist",
+  "width": 1120,
+  "height": 700,
+  "wait": 3000,
+  "dir": "REC/worklist",
+  "steps": [
+   "window.__tap=async s=>{const b=document.querySelector(s);if(!b)return false;b.scrollIntoView({block:'center',behavior:'instant'});const r=b.getBoundingClientRect();window.__ripple(r.left+r.width/2,r.top+r.height/2);await new Promise(r=>setTimeout(r,220));b.click();return true};window.__fill=(s,v)=>{const i=document.querySelector(s);if(!i)return false;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,v);i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));return true};'helpers'",
+   {
+    "mark": "Every open loop: patient reference, the rule that fired, the value, the owner and the clock. Emergencies first"
+   },
+   8000,
+   {
+    "mark": "Only the community health promoter's loops"
+   },
+   "window.__tap('[data-f=Community]')",
+   6000,
+   {
+    "mark": "Only the nurse's"
+   },
+   "window.__tap('[data-f=Nurse]')",
+   6000,
+   {
+    "mark": "Only the clinician's"
+   },
+   "window.__tap('[data-f=Clinician]')",
+   6000,
+   {
+    "mark": "Only the late ones: past their first-contact deadline"
+   },
+   "window.__tap('[data-f=late]')",
+   6000,
+   {
+    "mark": "Everyone again"
+   },
+   "window.__tap('[data-f=\"\"]')",
+   4000,
+   {
+    "mark": "Scroll: each card carries its reason, its next deadline and who owns it"
+   },
+   "window.scrollTo({top:500,behavior:'smooth'});'scroll'",
+   4000,
+   "window.scrollTo({top:1100,behavior:'smooth'});'scroll'",
+   4000,
+   "window.scrollTo({top:0,behavior:'smooth'});'scroll'",
+   3500,
+   {
+    "mark": "A nurse closes one loop with evidence: POST /v1/loops/{id}/close, reason Seen, an encounter reference"
+   },
+   "fetch('/v1/worklist').then(r=>r.json()).then(w=>{const l=w.flatMap(p=>p.loops).find(x=>x.severity>1)||w[0].loops[0];window.__closed=l.id;return fetch('/v1/loops/'+l.id+'/close',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({reason:'Seen',evidenceRef:'enc-synthetic-2026-12-18',by:'nurse-demo'})}).then(r=>'close '+r.status+' '+l.id)})",
+   4000,
+   "reload",
+   {
+    "mark": "Reload: that loop has left the list. Closed with evidence, never deleted"
+   },
+   8000,
+   {
+    "mark": "The clinician rules behind every flag: GET /v1/rules. Thresholds a clinician can change, with their source"
+   },
+   "location.href='/v1/rules';'rules'",
+   9000,
+   {
+    "mark": "Back to the worklist"
+   },
+   "history.back();'back'",
+   6000
+  ]
+ }
+]

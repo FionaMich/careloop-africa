@@ -1,0 +1,100 @@
+[
+ {
+  "url": "http://localhost:8100/sign-in",
+  "width": 360,
+  "height": 740,
+  "mobile": true,
+  "wait": 3500,
+  "dir": "REC/app-privacy",
+  "steps": [
+   {
+    "mark": "The lock, the hide gesture and the languages: sign in again on this phone first"
+   },
+   "fetch('/patient-api/v1/patients/KE-KSM-01877/revoke',{method:'POST'}).then(r=>'revoked '+r.status)",
+   800,
+   2000,
+   "window.__typeSlow('Phone number','0700000102',140)",
+   2200,
+   "window.__click('Send me a code')",
+   4500,
+   "fetch('/messaging/v1/simulator/inbox?phone=0700000102').then(r=>r.json()).then(m=>{const last=m.filter(x=>/code is \\d{6}/.test(x.text)).at(-1);window.__code=(last.text.match(/(\\d{6})/)||[])[1];return window.__code||'nocode'})",
+   1800,
+   "window.__typeSlow('The 6-digit code from the message',window.__code,170)",
+   2200,
+   "window.__click('Continue')",
+   4500,
+   2000,
+   "window.__typeSlow('Choose a 4-digit PIN','2468',160)",
+   700,
+   "window.__typeSlow('Type it again','2468',160)",
+   1800,
+   "window.__click('Save')",
+   5500,
+   "window.__click('Privacy')",
+   2500,
+   "window.__click('Hide this screen')",
+   3500,
+   {
+    "mark": "Welcome back: the lock screen. A wrong PIN is refused"
+   },
+   2000,
+   "window.__typeSlow('Enter your PIN','1111',170)",
+   800,
+   "window.__click('Unlock')",
+   4500,
+   {
+    "mark": "Ten wrong PINs wipe the phone. The right one opens it"
+   },
+   1500,
+   "window.__typeSlow('Enter your PIN','2468',170)",
+   800,
+   "window.__click('Unlock')",
+   5500,
+   {
+    "mark": "Privacy: phones signed in, language, hide, discreet mode, sign out"
+   },
+   "window.__click('Privacy')",
+   7000,
+   {
+    "mark": "Kiswahili: every screen, every message, from an approved template"
+   },
+   "window.__click('Kiswahili')",
+   3500,
+   "window.__click('Leo')",
+   6000,
+   "window.__click('Nambari')",
+   5500,
+   "window.__click('Miadi')",
+   5500,
+   "window.__click('Kliniki')",
+   5500,
+   "window.__click('Faragha')",
+   4500,
+   {
+    "mark": "And back to English"
+   },
+   "window.__click('English')",
+   3500,
+   {
+    "mark": "Hide this screen: the lock screen at once, for a phone handed to someone else"
+   },
+   "window.__click('Hide this screen')",
+   5000,
+   "window.__typeSlow('Enter your PIN','2468',170)",
+   800,
+   "window.__click('Unlock')",
+   4500,
+   {
+    "mark": "Sign out and clear this phone: the encrypted store is wiped"
+   },
+   "window.__click('Privacy')",
+   3500,
+   "window.__click('Sign')",
+   6000,
+   {
+    "mark": "Back at the start. Nothing is left on the phone"
+   },
+   5000
+  ]
+ }
+]

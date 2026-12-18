@@ -1,0 +1,52 @@
+[
+ {
+  "url": "https://github.com/FionaMich/careloop-africa/actions/runs/50132517212",
+  "width": 1120,
+  "height": 700,
+  "wait": 6000,
+  "dir": "REC/ci",
+  "steps": [
+   "window.__tap=async s=>{const b=document.querySelector(s);if(!b)return false;b.scrollIntoView({block:'center',behavior:'instant'});const r=b.getBoundingClientRect();window.__ripple(r.left+r.width/2,r.top+r.height/2);await new Promise(r=>setTimeout(r,220));b.click();return true};window.__fill=(s,v)=>{const i=document.querySelector(s);if(!i)return false;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,v);i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));return true};'helpers'",
+   {
+    "mark": "GitHub Actions on every push: build, tests on real Postgres and RabbitMQ, the edge-case table, gitleaks, images to the registry"
+   },
+   8000,
+   "window.scrollTo({top:500,behavior:'smooth'});'s'",
+   5000,
+   "window.scrollTo({top:1100,behavior:'smooth'});'s'",
+   6000,
+   {
+    "mark": "Open a job: every step and how long it took"
+   },
+   "window.scrollTo({top:0,behavior:'smooth'});'s'",
+   1500,
+   "window.__tap('a[href*=\"/job/\"]')",
+   9000,
+   "window.scrollTo({top:400,behavior:'smooth'});'s'",
+   6000,
+   "window.scrollTo({top:900,behavior:'smooth'});'s'",
+   6000,
+   {
+    "mark": "The artifacts a run publishes: the edge-case report and the test results"
+   },
+   "location.href='https://github.com/FionaMich/careloop-africa/actions/runs/50132517212';'r'",
+   7000,
+   "window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});'s'",
+   7000,
+   {
+    "mark": "Every run since the first commit"
+   },
+   "location.href='https://github.com/FionaMich/careloop-africa/actions';'r'",
+   8000,
+   "window.scrollTo({top:600,behavior:'smooth'});'s'",
+   6000,
+   {
+    "mark": "The repository: public, every step of the build documented with its evidence"
+   },
+   "location.href='https://github.com/FionaMich/careloop-africa';'r'",
+   8000,
+   "window.scrollTo({top:900,behavior:'smooth'});'s'",
+   7000
+  ]
+ }
+]

@@ -1,0 +1,64 @@
+[
+ {
+  "url": "http://localhost:8090/openmrs/spa/login",
+  "width": 1120,
+  "height": 700,
+  "wait": 8000,
+  "dir": "REC/openmrs",
+  "steps": [
+   "window.__tap=async s=>{const b=typeof s==='string'?document.querySelector(s):s;if(!b)return false;b.scrollIntoView({block:'center',behavior:'instant'});const r=b.getBoundingClientRect();window.__ripple(r.left+r.width/2,r.top+r.height/2);await new Promise(r=>setTimeout(r,220));b.click();return true};window.__byText=(sel,t)=>[...document.querySelectorAll(sel)].find(e=>e.textContent.trim()===t);'helpers'",
+   {
+    "mark": "OpenMRS 3, the reference application: the facility's own record. CareLoop adds nothing here, it reads"
+   },
+   3000,
+   "window.__typeSlow('username','admin',150)",
+   800,
+   "window.__tap('button[type=submit]')",
+   5000,
+   "window.__typeSlow('password','Admin123',130)",
+   800,
+   "window.__tap('button[type=submit]')",
+   9000,
+   {
+    "mark": "Choose the location, as every clinician does at the start of a shift"
+   },
+   "window.__tap(document.querySelector('label[for^=\"Outpatient\"], label') )",
+   2500,
+   "window.__tap(window.__byText('button','Confirm')||document.querySelector('button[type=submit]'))",
+   10000,
+   {
+    "mark": "Home: the clinician's usual start, untouched"
+   },
+   7000,
+   {
+    "mark": "Search for Wanjiku, the persona whose 182 over 112 opened a loop"
+   },
+   "location.href='/openmrs/spa/search?query=Wanjiku';'search'",
+   10000,
+   "window.__tap('a[href*=\"/patient/\"]')",
+   12000,
+   {
+    "mark": "Her chart. The loops engine polls this over FHIR R4 (Patient, Observation, Condition, MedicationRequest, Encounter) and never writes to it"
+   },
+   8000,
+   "window.scrollTo({top:500,behavior:'smooth'});'s'",
+   6000,
+   "window.scrollTo({top:1100,behavior:'smooth'});'s'",
+   6000,
+   {
+    "mark": "Vitals: the reading that fired the clinician's blood pressure rule"
+   },
+   "window.__tap(window.__byText('a, button, span','Vitals & Biometrics')||window.__byText('a','Vitals'))",
+   9000,
+   {
+    "mark": "Visits and encounters: the same records the missed-visit rule watches"
+   },
+   "window.__tap(window.__byText('a, button, span','Visits'))",
+   9000,
+   {
+    "mark": "The Open loops panel for this chart is built in apps/o3-open-loops and is not loaded in this shell yet"
+   },
+   6000
+  ]
+ }
+]

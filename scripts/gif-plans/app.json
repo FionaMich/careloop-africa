@@ -1,0 +1,165 @@
+[
+ {
+  "url": "http://localhost:8100/sign-in",
+  "width": 360,
+  "height": 740,
+  "mobile": true,
+  "wait": 3000,
+  "dir": "REC/app-start",
+  "steps": [
+   {
+    "mark": "Type the number the clinic already has"
+   },
+   2000,
+   "window.__typeSlow('Phone number','0700000102',140)",
+   2200,
+   {
+    "mark": "Send me a code: the number goes to the clinic once and is not kept on the phone"
+   },
+   "window.__click('Send me a code')",
+   4500,
+   {
+    "mark": "The 6-digit code arrives by SMS; here it lands in the phone simulator"
+   },
+   "fetch('/messaging/v1/simulator/inbox?phone=0700000102').then(r=>r.json()).then(m=>{const last=m.filter(x=>/code is \\d{6}/.test(x.text)).at(-1);window.__code=(last.text.match(/(\\d{6})/)||[])[1];return window.__code||'nocode'})",
+   1800,
+   "window.__typeSlow('The 6-digit code from the message',window.__code,170)",
+   2200,
+   "window.__click('Continue')",
+   4500,
+   {
+    "mark": "Choose a 4-digit PIN: the app locks when the phone is put down"
+   },
+   2000,
+   "window.__typeSlow('Choose a 4-digit PIN','2468',160)",
+   700,
+   "window.__typeSlow('Type it again','2468',160)",
+   1800,
+   "window.__click('Save')",
+   5500,
+   {
+    "mark": "Today: one thing first, the open loop with the clinic as a step tracker"
+   },
+   6500,
+   {
+    "mark": "Mark today's dose as done; offline it is saved on the phone and synced later"
+   },
+   1500,
+   "window.__click('Mark as done')",
+   5500,
+   {
+    "mark": "Numbers: a blood pressure reading in range"
+   },
+   "window.__click('Numbers')",
+   4000,
+   "window.__typeSlow('Top number','128',160)",
+   "window.__typeSlow('Bottom number','82',160)",
+   1200,
+   "window.__click('Save')",
+   5500,
+   {
+    "mark": "A red flag: 182 over 112. The model is skipped, the emergency numbers show, the clinic is told"
+   },
+   1500,
+   "window.__typeSlow('Top number','182',160)",
+   "window.__typeSlow('Bottom number','112',160)",
+   1200,
+   "window.__click('Save')",
+   9000,
+   {
+    "mark": "Visits: Friday, confirmed by the clinic"
+   },
+   "window.__click('Visits')",
+   6000,
+   {
+    "mark": "I can't make it: pick another day. It stays a request until the clinic confirms"
+   },
+   "window.__click(\"I can't make it\")",
+   7000,
+   {
+    "mark": "Clinic: every open loop, its steps, its owner and its deadline"
+   },
+   "window.__click('Clinic')",
+   8000,
+   {
+    "mark": "Nothing on this phone names a condition, a medicine or a result"
+   },
+   5000
+  ]
+ },
+ {
+  "url": "http://localhost:8100/",
+  "width": 360,
+  "height": 740,
+  "mobile": true,
+  "wait": 3500,
+  "dir": "REC/app-privacy",
+  "steps": [
+   "window.__click('Privacy')",
+   2500,
+   "window.__click('Hide this screen')",
+   3500,
+   {
+    "mark": "Welcome back: the lock screen. A wrong PIN is refused"
+   },
+   2000,
+   "window.__typeSlow('Enter your PIN','1111',170)",
+   800,
+   "window.__click('Unlock')",
+   4500,
+   {
+    "mark": "Ten wrong PINs wipe the phone. The right one opens it"
+   },
+   1500,
+   "window.__typeSlow('Enter your PIN','2468',170)",
+   800,
+   "window.__click('Unlock')",
+   5500,
+   {
+    "mark": "Privacy: phones signed in, language, hide, discreet mode, sign out"
+   },
+   "window.__click('Privacy')",
+   7000,
+   {
+    "mark": "Kiswahili: every screen, every message, from an approved template"
+   },
+   "window.__click('Kiswahili')",
+   3500,
+   "window.__click('Leo')",
+   6000,
+   "window.__click('Nambari')",
+   5500,
+   "window.__click('Miadi')",
+   5500,
+   "window.__click('Kliniki')",
+   5500,
+   "window.__click('Faragha')",
+   4500,
+   {
+    "mark": "And back to English"
+   },
+   "window.__click('English')",
+   3500,
+   {
+    "mark": "Hide this screen: the lock screen at once, for a phone handed to someone else"
+   },
+   "window.__click('Hide this screen')",
+   5000,
+   "window.__typeSlow('Enter your PIN','2468',170)",
+   800,
+   "window.__click('Unlock')",
+   4500,
+   {
+    "mark": "Sign out and clear this phone: the encrypted store is wiped"
+   },
+   "window.__click('Privacy')",
+   3500,
+   "window.__click('Sign')",
+   6000,
+   {
+    "mark": "Back at the start. Nothing is left on the phone"
+   },
+   5000
+  ]
+ }
+]

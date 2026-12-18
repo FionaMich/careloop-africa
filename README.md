@@ -19,14 +19,23 @@ Status: built on 16 December 2026 in one working day with Claude Code, following
 
 ## See it move
 
-Five silent GIFs, each a real recording of the running stack on 17 December 2026 (synthetic data), framed by Remotion. Made with `scripts/record.mjs`, which screencasts a scripted journey through the Chrome DevTools Protocol, so every one can be remade in a minute after a change.
+Eight silent GIFs, each a real recording of the running stack on 18 December 2026 (synthetic data), framed by Remotion. Each runs one to two and a half minutes and loops. Made with `scripts/record.mjs`, which screencasts a scripted journey through the Chrome DevTools Protocol from a plan in `scripts/gif-plans/`, so every one can be remade after a change. Step 22 under "How this was built" describes each one and the tool it shows. A GIF over a few megabytes can take a moment to start on GitHub.
 
-| | |
+| The patient app | Lock, hide, Kiswahili, wipe |
 | --- | --- |
-| ![Sign in by SMS code, choose a PIN, land on Today](.github/readme/gifs/app-sign-in.gif) | ![Today: mark a dose done, enter a reading in range, then a red-flag reading that shows the emergency numbers](.github/readme/gifs/app-today.gif) |
-| ![Visits: I cannot make it, pick a day; Clinic: every open loop; Privacy; then the app in Kiswahili](.github/readme/gifs/app-visits.gif) | ![A basic phone: dial the USSD code, choose a day, confirm, then reply by SMS, all in Kiswahili and naming no condition](.github/readme/gifs/ussd.gif) |
+| ![The patient app: sign in by SMS code, choose a PIN, mark a dose, enter a reading in range and then a red flag, see visits and every open loop](.github/readme/gifs/app-start.gif) | ![Lock, hide, wipe: the lock screen, a wrong PIN, the Privacy screen, every tab in Kiswahili, hide at once, then sign out and clear the phone](.github/readme/gifs/app-privacy.gif) |
 
-![The facility worklist: every open loop with its reason, owner and clock, filtered to the community health promoter, then to the late ones](.github/readme/gifs/worklist.gif)
+![A basic phone: dial the USSD code, choose a day, confirm, ask for a call, reply by SMS, STOP, consent again, all in Kiswahili and naming no condition](.github/readme/gifs/ussd.gif)
+
+![The facility worklist: every open loop with its reason, owner and clock, filtered by who should act, one closed with evidence, and the clinician rules behind every flag](.github/readme/gifs/worklist.gif)
+
+![OpenMRS 3, the record itself: sign in, choose a location, find the persona, read the chart the loops engine polls over FHIR and never writes to](.github/readme/gifs/openmrs.gif)
+
+![RabbitMQ between the services: exchanges, bindings, an inbox per service and the dead-letter twins, then a burst of events from the phone simulator](.github/readme/gifs/rabbitmq.gif)
+
+![CI on every push: GitHub Actions with build, tests on real containers, the edge-case table, gitleaks, images to the registry and the artifacts each run leaves](.github/readme/gifs/ci.gif)
+
+![One command on a laptop: make up, make seed, the health and OpenAPI surfaces, the edge-case table and the app tests, typed back from real transcripts](.github/readme/gifs/terminal.gif)
 
 ## Platforms and what CareLoop Africa builds on each
 
@@ -506,16 +515,16 @@ Lesson: a vendor adapter behind the existing fake costs nothing to keep and lets
 | Step | File | What it does |
 | --- | --- | --- |
 | Record | `scripts/record.mjs` | Drives a journey in headless Chromium and captures it with the DevTools screencast: `__typeSlow` types one character at a time, `__click` taps with a visible ripple. Writes JPEG frames and their timestamps |
-| Thin | `video/scripts/gif-frames.mjs` | Holds the last frame across quiet gaps and resamples to a steady 12 frames a second |
-| Compose | `video/remotion/src/GifScene.tsx` | The card, the frame, the chapters and the stamp, in the app's own tokens and fonts; rendered with `remotion render --codec=gif` at 10 frames a second |
+| Thin | `video/scripts/gif-frames.mjs` | Holds the last frame across quiet gaps and resamples to a steady rate (12 frames a second in this first cut, 6 from step 22) |
+| Compose | `video/remotion/src/GifScene.tsx` | The card, the frame, the chapters and the stamp, in the app's own tokens and fonts; rendered with `remotion render --codec=gif` (10 frames a second here, 6 from step 22) |
 
-| Recording | Frames captured | Length | GIF |
+| Recording (17 December, first cut) | Frames captured | Length | GIF |
 | --- | --- | --- | --- |
 | Patient app, sign-in to Kiswahili | 2129 in 46 s | three GIFs of 17, 17 and 14 s | 4.3 MB, 4.1 MB, 3.5 MB |
 | Phone simulator, USSD and SMS | 100 in 20 s | 20 s | 3.4 MB |
 | Facility worklist, filters | 28 in 14 s | 14 s | 4.2 MB |
 
-The five GIFs are at the top of this README. Lesson: a screencast captures only when pixels change, so a 46 second journey is 2129 frames in the busy parts and nothing in the quiet ones; the thinning step has to hold the last frame, or the GIF runs fast through every pause and the typing looks like a paste.
+These first five were replaced the next day by the longer set in step 22. Lesson: a screencast captures only when pixels change, so a 46 second journey is 2129 frames in the busy parts and nothing in the quiet ones; the thinning step has to hold the last frame, or the GIF runs fast through every pause and the typing looks like a paste.
 
 </details>
 
@@ -575,6 +584,31 @@ Fiona asked for retrieval with Qdrant and documented embeddings, as in her other
 Tests: six retrieval tests without Docker (determinism, ranking for each seeded loop, the guard with guideline tokens, the no-patient-data query, one passage per loop de-duplicated) and one against a real Qdrant container (index twice, count once, the right passage first). Call card: `docs/ai-governance/model-calls/guideline-embedding.md`. The AI in this product is still one guarded model call plus the read-only OpenMRS MCP server; retrieval changes what that call can cite, never who is flagged.
 
 </details>
+
+<details>
+<summary><strong>22. Eight GIFs, two minutes each</strong>: the app, the basic phone, the worklist, OpenMRS, RabbitMQ, CI and the terminal, every tool shown as it runs</summary>
+
+Fiona asked for longer GIFs, about two minutes each, covering the earlier journeys again and every other tool the product runs on, and for none of them to cut a screen in half. The five from step 18 were re-recorded longer and three were added. Each is one plan in `scripts/gif-plans/` (a URL, then clicks, typed text, waits and chapter marks) that `scripts/record.mjs` drives in headless Chromium; the recorder clears its folder, waits up to five seconds for each target before it acts, and writes the chapter times with the frames. Remotion lays the recording in a phone or browser frame on a flat card. The browser card now fits the whole recording between a fixed title block and the caption, so nothing is cropped; the phone card keeps a window of six chapters beside the screen.
+
+| GIF | What it shows | Tool on screen | Captured | GIF |
+| --- | --- | --- | --- | --- |
+| `app-start` | Number, SMS code from the simulator inbox, PIN, Today, a dose marked done, a reading in range, a red flag with the emergency numbers, Visits and a reschedule request, Clinic with every open loop | The patient app (Expo web export at 360 by 740) and the messaging simulator | 1883 frames, 138 s | 844 frames, 141 s, 4.7 MB |
+| `app-privacy` | Revoke and sign in again, the lock screen and a wrong PIN, ten wrong PINs wipe, Privacy with the phones signed in, Kiswahili and back, hide this screen, sign out and clear the phone | The patient app and `patient-api` (`POST /v1/patients/{ref}/revoke`) | 4135 frames, 125 s | 769 frames, 128 s, 8.1 MB |
+| `ussd` | Dial `*384#`, next visit, another day, confirm, call me back, the three SMS quick replies, a free-text reply, STOP and the refused next message, consent again | The phone simulator in `messaging` and the USSD and SMS endpoints behind it | 196 frames, 95 s | 587 frames, 98 s, 4.9 MB |
+| `worklist` | Every loop, the four owner filters, the late ones, a nurse closes one with evidence, reload shows it gone, the clinician rules with their sources | The facility worklist in `loops`, `POST /v1/loops/{id}/close`, `GET /v1/rules` | 43 frames, 73 s | 452 frames, 75 s, 4.3 MB |
+| `openmrs` | Sign in, choose a location, home, search for Wanjiku, her chart, vitals with the 182 over 112, visits | OpenMRS 3 reference application, the record the engine polls over FHIR R4 | 71 frames, 72 s | 446 frames, 74 s, 2.2 MB |
+| `rabbitmq` | Overview, exchanges and their dead-letter twins, the loops exchange bindings, the queues, the loops inbox, a burst from the simulator moving the rates, connections and channels | RabbitMQ 4.4 management UI (guest, local only) | 53 frames, 79 s | 489 frames, 82 s, 2.9 MB |
+| `ci` | A run on main, one job with every step and its time, the artifacts, every run since the first commit, the public repository | GitHub Actions | 399 frames, 83 s | 513 frames, 86 s, 4.9 MB |
+| `terminal` | `make up`, `docker compose ps`, the five health endpoints, `make seed`, the three OpenAPI path lists, `make test-edge`, the app tests | A typed replay of real transcripts, kept in `video/scripts/terminals.py` | transcripts | 413 frames, 69 s, 6.7 MB |
+
+All eight play at 6 frames a second, phone cards at 640 by 640, browser cards at 1000 by 800 and the terminal at 1000 by 700. Lower rates and smaller canvases are what keep a two-minute GIF under about 7 MB; GitHub shows them, but a page with eight of them loads slowly on a poor connection, which is why the README keeps the still screenshots too.
+
+Two things found by looking at the frames rather than the code: the first browser renders letterboxed the recording and ran a three-line subtitle under the window, which is the half-cut screen Fiona saw, and the phone card's four-line title pushed the subtitle into the chapter list. Both are layout rules now (a two-line clamp on the subtitle, the recording sized to the room left), not per-GIF fixes.
+
+Along the way CI failed on the loops image: `.dockerignore` excluded every markdown file, which hid the market guideline passages the image copies since step 21. One un-ignore line fixed it, and the run after it is green.
+
+</details>
+
 
 ## Future work
 

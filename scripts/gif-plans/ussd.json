@@ -1,0 +1,95 @@
+[
+ {
+  "url": "http://127.0.0.1:18092/simulator",
+  "width": 1120,
+  "height": 700,
+  "wait": 3000,
+  "dir": "REC/ussd",
+  "steps": [
+   "window.__tap=async s=>{const b=document.querySelector(s);if(!b)return false;b.scrollIntoView({block:'center',behavior:'instant'});const r=b.getBoundingClientRect();window.__ripple(r.left+r.width/2,r.top+r.height/2);await new Promise(r=>setTimeout(r,220));b.click();return true};window.__fill=(s,v)=>{const i=document.querySelector(s);if(!i)return false;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,v);i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));return true};'helpers'",
+   "document.querySelector('#phone').value='0700000101';document.querySelector('#refresh').click();'ok'",
+   {
+    "mark": "Wanjiku's basic phone, in Kiswahili. Every message so far came from an approved template and names nothing"
+   },
+   6000,
+   {
+    "mark": "She dials the clinic's USSD code"
+   },
+   "window.__tap('#dial')",
+   4500,
+   {
+    "mark": "1: my next visit"
+   },
+   "window.__typeSlow('USSD choice','1',260)",
+   600,
+   "window.__tap('#ussdSend')",
+   6000,
+   {
+    "mark": "Dial again. 2: choose another day"
+   },
+   "window.__tap('#dial')",
+   3500,
+   "window.__typeSlow('USSD choice','2',260)",
+   600,
+   "window.__tap('#ussdSend')",
+   4500,
+   {
+    "mark": "Pick Monday"
+   },
+   "window.__typeSlow('USSD choice','2',260)",
+   600,
+   "window.__tap('#ussdSend')",
+   4500,
+   {
+    "mark": "Confirm. Nothing changes until this step, and the clinic still has to agree"
+   },
+   "window.__typeSlow('USSD choice','1',260)",
+   600,
+   "window.__tap('#ussdSend')",
+   6500,
+   {
+    "mark": "3: call me back. That becomes a task for the nurse"
+   },
+   "window.__tap('#dial')",
+   3500,
+   "window.__typeSlow('USSD choice','3',260)",
+   600,
+   "window.__tap('#ussdSend')",
+   6500,
+   {
+    "mark": "SMS quick replies: 1 confirms the visit"
+   },
+   "window.__tap('[data-q=\"1\"]')",
+   4500,
+   {
+    "mark": "2 asks to reschedule"
+   },
+   "window.__tap('[data-q=\"2\"]')",
+   4500,
+   {
+    "mark": "3 asks for a call"
+   },
+   "window.__tap('[data-q=\"3\"]')",
+   4500,
+   {
+    "mark": "A free-text reply in Kiswahili"
+   },
+   "window.__typeSlow('Reply by SMS','Nitakuja Ijumaa asubuhi',120)",
+   800,
+   "window.__tap('#send')",
+   5000,
+   {
+    "mark": "STOP: she opts out. The next message is refused, and the refusal is logged without her number"
+   },
+   "window.__tap('#stopBtn')",
+   6500,
+   {
+    "mark": "Consent again, recorded at the clinic: PUT /v1/consents. The welcome arrives once"
+   },
+   "fetch('/messaging/v1/consents/KE-NYR-00412',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({phone:'0700000101',language:'sw',disclosureRecorded:true})}).then(r=>'consent '+r.status)",
+   3500,
+   "window.__tap('#refresh')",
+   7000
+  ]
+ }
+]
