@@ -52,6 +52,23 @@ public sealed class AfricasTalkingCallbackTests(IntegrationFixture fixture)
         _ = patientRef;
     }
 
+    [Fact, Trait("Category", "EdgeCase")]
+    public async Task EC_MSG_011_two_steps_of_one_new_ussd_session_arriving_at_once_are_both_answered()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = fixture.App.CreateClient();
+        var (_, phone) = await ConsentedPatientAsync(client, ct);
+        var session = $"ATUid_{Guid.NewGuid():N}";
+
+        // The gateway retries a slow first step while the next one is already on its way: both insert the same session id.
+        var replies = await Task.WhenAll(
+            client.PostAsync(WithToken("/ussd"), Form(("sessionId", session), ("phoneNumber", phone), ("text", "")), ct),
+            client.PostAsync(WithToken("/ussd"), Form(("sessionId", session), ("phoneNumber", phone), ("text", "1")), ct));
+
+        Assert.All(replies, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        foreach (var r in replies) Assert.Matches("^(CON|END) ", await r.Content.ReadAsStringAsync(ct));
+    }
+
     [Fact]
     public async Task an_incoming_sms_saying_STOP_withdraws_consent()
     {

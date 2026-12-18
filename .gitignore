@@ -38,3 +38,6 @@ node_modules
 
 # Expo web export, rebuilt by npx expo export
 apps/mobile/dist/
+
+# built OpenMRS 3 module; CI keeps it as an artifact and register-module.py mounts a local build
+apps/o3-open-loops/dist/

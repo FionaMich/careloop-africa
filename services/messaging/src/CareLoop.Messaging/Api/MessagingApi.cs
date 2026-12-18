@@ -1,3 +1,4 @@
+using Npgsql;
 using CareLoop.Markets;
 using CareLoop.Messaging.Contracts;
 using CareLoop.Messaging.Domain;
@@ -148,6 +149,21 @@ public static class MessagingApi
 
     /// <summary>Africa's Talking shape: the text is the whole path so far ("2*1*1"). CON continues, END finishes.</summary>
     internal static async Task<IResult> Ussd(UssdRequest r, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, TimeProvider clock, CancellationToken ct)
+    {
+        try
+        {
+            return await UssdOnce(r, outbox, phones, pack, clock, ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Two steps of one new session arrived at once and both tried to insert it (EC-MSG-011). The path is the whole
+            // menu so far, so the request that lost the insert is simply answered again against the row that won.
+            outbox.DbContext.ChangeTracker.Clear();
+            return await UssdOnce(r, outbox, phones, pack, clock, ct);
+        }
+    }
+
+    private static async Task<IResult> UssdOnce(UssdRequest r, IDbContextOutbox<MessagingDb> outbox, Phones phones, MarketPack pack, TimeProvider clock, CancellationToken ct)
     {
         var db = outbox.DbContext;
         var e164 = phones.Normalise(r.PhoneNumber);

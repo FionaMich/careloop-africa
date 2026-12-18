@@ -63,6 +63,7 @@ services:
     build: { context: ., dockerfile: gateway/Dockerfile }
     image: careloop-africa/gateway:local
     environment:
+      Gateway__Cors__Origins__0: http://localhost:8090 # the OpenMRS 3 shell, for the Open loops module
       ASPNETCORE_ENVIRONMENT: Development
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
     ports:
@@ -171,6 +172,10 @@ services:
       API_URL: /openmrs
       SPA_CONFIG_URLS: /openmrs/spa/config-core_demo.json
       SPA_DEFAULT_LOCALE:
+    volumes: # the Open loops module (apps/o3-open-loops), registered by openmrs/frontend/register-module.py
+      - ./openmrs/frontend/importmap.json:/usr/share/nginx/html/importmap.json:ro
+      - ./openmrs/frontend/routes.registry.json:/usr/share/nginx/html/routes.registry.json:ro
+      - ./apps/o3-open-loops/dist:/usr/share/nginx/html/careloop-africa-esm-open-loops-app:ro
     depends_on: [openmrs-backend]
 
   openmrs-backend:

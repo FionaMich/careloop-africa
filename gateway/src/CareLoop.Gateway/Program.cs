@@ -29,6 +29,13 @@ builder.WebHost.ConfigureKestrel(o =>
 });
 
 builder.Services.AddProblemDetails();
+// Browser callers from another origin, such as the OpenMRS 3 shell hosting the Open loops module: only the origins listed
+// in Gateway:Cors:Origins, with credentials, and nothing when the list is empty.
+var corsOrigins = builder.Configuration.GetSection("Gateway:Cors:Origins").Get<string[]>() ?? [];
+builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+{
+    if (corsOrigins.Length > 0) p.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
+}));
 builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
 builder.Services.AddHttpClient("ready").ConfigureHttpClient(c => c.Timeout = TimeSpan.FromSeconds(2));
 
@@ -111,6 +118,7 @@ app.Use((ctx, next) =>
     return next();
 });
 
+app.UseCors();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
