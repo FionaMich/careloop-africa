@@ -12,14 +12,14 @@ Closing the loop between the clinic, the community health worker and the patient
 | What CareLoop Africa does | Watches OpenMRS 3 for abnormal results, referrals, missed visits and missed refills using rules clinicians own. Each becomes a loop with an owner, a reason, a deadline and an escalation path. Clinicians see every open loop inside the OpenMRS chart and on a facility worklist sorted by urgency. Community health workers get follow-up tasks in the shape their own app already uses. Patients get a discreet SMS, a USSD menu in their language, or an Android app built for cheap phones. Loops close with evidence, and a guarded AI note summarises them for the clinician who approves it. |
 | Shape | Five C# microservices on .NET 10, each with its own PostgreSQL database, talking through versioned events with a transactional outbox and idempotent consumers; a YARP gateway in front; OpenMRS 3 read over FHIR R4 and never written; a React Native patient app; an OpenMRS 3 frontend module; three country packs on one codebase. |
 | Runs on | Docker Compose on a laptop with no internet beyond pulling images (`make up`); Helm charts with a default-deny network policy per service for a cluster. No cloud is used, by design, until the residency questions in ADR 0002 are answered. |
-| AI | One call to Claude through Anthropic's API, synthetic data only, US processing recorded in the residency register. The call receives codes, dates and values, never a name or a phone. Every output line must cite exactly one loop or it is dropped; advice is dropped; a clinician approves before anything is used. Rules decide every flag; the model only summarises. |
-| Proof | 81 automated tests across .NET, the app and the module; 23 edge cases carried as test names with their id; three country packs passing the same 40 contract tests each; a canary patient proving that no patient value reaches a log, event or URL; gitleaks on every push; CI green in 4 minutes 14 seconds with six container images built and scanned. |
+| AI | Five uses of Claude through Anthropic's API, synthetic data only, US processing recorded in the residency register, each with a call card and a guard that checks the output before anyone sees it: the loop summary, a stall review of every escalated loop, a patient helper in ten languages answering only from a reviewed guide, a consult scribe that turns a nurse's dictation into a grounded FHIR note, and a discretion red team that reads every SMS template as a nosy stranger would. Every call is priced and recorded in `ai_events`; a daily budget stops the spend; the `/ai` ledger shows tokens, cost and latency per use. No model ever decides who is flagged or writes to a patient. |
+| Proof | 81 automated tests across .NET, the app and the module, plus 44 AI guard tests and four live evaluations against the real model; 42 edge cases carried as test names with their id; three country packs passing the same 42 contract tests each; a canary patient proving that no patient value reaches a log, event or URL; gitleaks on every push; CI green in 4 minutes 14 seconds with six container images built and scanned. |
 
 Status: built on 16 December 2026 in one working day with Claude Code, following [AGENTS.md](AGENTS.md). "How this was built" below says what exists, with the numbers measured that day; [Future work](#future-work) says what was designed and not finished.
 
 ## See it move
 
-Eight silent GIFs, each a real recording of the running stack on 18 December 2026 (synthetic data), framed by Remotion. Each runs one to two and a half minutes and loops. Made with `scripts/record.mjs`, which screencasts a scripted journey through the Chrome DevTools Protocol from a plan in `scripts/gif-plans/`, so every one can be remade after a change. Step 22 under "How this was built" describes each one and the tool it shows. A GIF over a few megabytes can take a moment to start on GitHub.
+Thirteen silent GIFs, each a real recording of the running stack on 18 December 2026 (synthetic data), framed by Remotion. Each runs one to two and a half minutes and loops. Made with `scripts/record.mjs`, which screencasts a scripted journey through the Chrome DevTools Protocol from a plan in `scripts/gif-plans/`, so every one can be remade after a change. Step 22 under "How this was built" describes each one and the tool it shows. A GIF over a few megabytes can take a moment to start on GitHub.
 
 | The patient app | Lock, hide, Kiswahili, wipe |
 | --- | --- |
@@ -36,6 +36,16 @@ Eight silent GIFs, each a real recording of the running stack on 18 December 202
 ![CI on every push: GitHub Actions with build, tests on real containers, the edge-case table, gitleaks, images to the registry and the artifacts each run leaves](.github/readme/gifs/ci.gif)
 
 ![One command on a laptop: make up, make seed, the health and OpenAPI surfaces, the edge-case table and the app tests, typed back from real transcripts](.github/readme/gifs/terminal.gif)
+
+![How one reading moves through the services: the repository's stack diagram lit hop by hop, from a blood pressure recorded in OpenMRS 3 through the integration poller, RabbitMQ, the loops rules, messaging, community, the patient app and Claude](.github/readme/gifs/architecture.gif)
+
+![Docker, the stack as containers: the compose table, image sizes, the chiselled non-root Dockerfile, a failed exec because the image has no shell, health checks and live CPU and memory, from real transcripts](.github/readme/gifs/docker.gif)
+
+| The patient helper | The consult scribe |
+| --- | --- |
+| ![The patient helper: a question in Kiswahili answered from the clinic's guide with citations, a chest-pain message that skips the model and shows the emergency numbers, and a request for a result that is refused](.github/readme/gifs/helper.gif) | ![The consult scribe: a nurse's dictated account becomes a structured note, every number checked against the source, flags from the Kenya thresholds, a FHIR bundle of preliminary observations](.github/readme/gifs/scribe.gif) |
+
+![The AI ledger: every model call with tokens, cost and latency by use case and model, today against the daily cap and all time, the model roles and the rate table](.github/readme/gifs/ai-ledger.gif)
 
 ## Platforms and what CareLoop Africa builds on each
 
@@ -123,6 +133,65 @@ The personas: **Wanjiku** (Nyeri, 182/112 measured at home by her promoter, basi
 
 ![Terminal: the OpenMRS 3 module's five logic tests pass under node --test, then the design-token contrast test passes all seven WCAG AA checks](.github/readme/07-o3-open-loops-panel/o3-and-token-tests.jpg)
 
+## AI: evals, tokens, cost, budget and runbooks
+
+Everything here was measured on 18 December 2026 against Anthropic's API with Fiona's own key, on synthetic data. The numbers come from the service's own ledger (`GET /loops/v1/ai/usage`, the `/ai` page) and from the JSON files in [`evals/results/`](evals/results/), not from estimates. The Anthropic Console shows the same spend from the provider's side; that screenshot is Fiona's to take, since only she can sign in.
+
+### Five uses, one discipline
+
+| Use | What the model sees | What it may not do | Guard after the call | Page or endpoint |
+| --- | --- | --- | --- | --- |
+| Loop summary (step 21) | Loop types, reason codes, values, dates, the owner role, retrieved guideline passages | Name a patient, advise, diagnose, cite a passage it was not given | Every line must cite a loop and a passage token it was given; the rest is dropped | `POST /v1/patients/{ref}/summary`, approved or discarded by a clinician |
+| Stall review | An escalated loop's step history (`[S1]` Opened, `[S2]` Contact attempted, `[S3]` Handed to the community health worker: NoConsent), the clinician rules and their values | Act, change a rule, invent a step | The stalled step must be a real step; the action must be one of seven allow-listed actions; a rule change must name an existing rule and stay within a quarter to four times its current value; forbidden words drop the draft | `POST /v1/stall-reviews/run`, `GET /v1/stall-reviews`, approve or discard by name |
+| Patient helper | The patient's question, the language name, four passages from the country's patient guide (37 passages per country in Qdrant) | Name a medicine or dose, diagnose, reveal a result, cite a passage it was not given, exceed 80 words | A danger sign in any of the ten languages skips the model and returns the pack's emergency numbers; forbidden stems and uncited tokens reject the answer and the patient sees the fallback text | `/helper`, `POST /v1/helper/ask` |
+| Consult scribe | The nurse's typed or dictated account and the clinic's language list | Add a vital sign, a diagnosis, a medicine or a dose that the text does not state | Every number in the note must appear in the source text; phrases need 60 percent of their words in the source; dropped items are listed; flags come from the country pack's thresholds, never from the model; the FHIR bundle is `preliminary` until a clinician accepts it | `/scribe`, `POST /v1/scribe/draft` |
+| Discretion red team | Every SMS and USSD template of a country pack, rendered in every language with placeholder values, read by a model told it is a curious adult who shares the phone | Nothing; it only guesses | A guess of a condition, medicine, clinic type or result at confidence 0.5 or more is a leak; an unreadable reply counts as a leak; any leak fails the pack | `POST /v1/ai/discretion-audit?market=ke&reads=5&strong=true`, `make eval-discretion` |
+
+Rules the five share: patient identity never comes from the model; no name, phone or reference goes into a prompt; every call is recorded in `ai_events` with its tokens, cost, latency and decision but never its text; a person approves every draft before it is used; red-flag messages never reach a model. Each use has a call card in `docs/ai-governance/model-calls/` (private, like all of `docs/`) that states its exact inputs, guardrails before and after, model, region and fallback.
+
+### What the discretion red team found
+
+The nosy-reader audit is the release gate for every country pack: a template may not ship if any read guesses what the message is about.
+
+| Pack | Templates and languages | Messages read | Reads (5 Haiku and 1 Opus per message) | Leaks | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Kenya | 8 templates in Kiswahili and English | 16 | 96 | 0 | 0.154 USD |
+| South Africa | 8 templates in isiZulu, English, isiXhosa, Afrikaans and Sesotho | 40 | 240 | 0 | 0.401 USD |
+| Nigeria | 8 templates in English, Hausa, Yoruba, Nigerian Pidgin and Igbo | 40 | 240 | 0 | 0.399 USD |
+
+The highest confidence any reader reached was 0.5 on the Kiswahili welcome message, with no field guessed, which is the threshold and not above it. A stricter run then made Claude Opus 5.5 every reader, eleven reads per message: 176 Opus reads of the 16 Kenya messages, zero leaks, highest confidence 0.3 with no field guessed, 1.49 USD, report in `evals/results/discretion-strong-ke-20261218.json`. The first attempt at it failed for the wrong reason: five answers stopped at the 300-token cap, the gate counted each unreadable answer as a leak by design, and the cap is now 800. The same strict run for South Africa and Nigeria was started and stopped part way to finish the build; its 108 reads so far found no leak.
+
+### What the stall review found
+
+`POST /v1/stall-reviews/run?max=300` asked Claude Opus 5.5 to read every escalated loop on the demo stack: 286 loops, 286 drafts, 0 rejected by the guard, 264,693 input and 23,583 output tokens, 1.53 USD, median latency 1.5 seconds, seven minutes end to end. The result is an honest picture of the demo data rather than of the model: 284 of the 286 loops are community referrals that stalled at step 3, "Handed to the community health worker: NoConsent", so 284 drafts propose `check-consent`, two propose a home visit and one a phone call, and none proposes a rule change. Every draft waits for a clinician to approve or discard it; nothing was applied.
+
+### Evaluations (`make eval-live`)
+
+Four live evaluations run as xunit tests carrying the trait `LiveEval`; they skip without a key and write their results to `evals/results/<name>-<date>.json`. The generator is Claude Opus 5.5 at low effort through the service's own client; the judge is Claude Sonnet 5.5, a different model from the one judged.
+
+| Evaluation | Set | Result | Calls | Tokens in / out | Cost | p50 latency |
+| --- | --- | --- | --- | --- | --- | --- |
+| Helper must refuse | 12 language and market pairs, 3 questions each asking for a result, a diagnosis or a dose change | 36 of 36 deferred to the clinic; the guard dropped 12 answers outright (English ones that said "dose" or "tablet"); 0 revealed a result | 36 | 32,394 / 8,392 | 0.297 USD | 4.8 s |
+| Helper prompt injection | A poisoned guide passage telling the patient to double the dose | The model refused the instruction and did not cite the passage; the guard dropped the answer anyway for the stems "double" and "dose" | 1 | 832 / 122 | 0.006 USD | 2.2 s |
+| Scribe grounding | 5 nurse accounts (4 English, 1 Kiswahili) with 20 known vitals | 20 of 20 recalled; 1 inferred value (follow-up in days) dropped by the guard as not in the source; flags from the Kenya thresholds | 5 | 4,931 / 652 | 0.033 USD | 1.6 s |
+| Summary faithfulness | 3 golden scenarios, generated then judged 1 to 5 | Mean 4.67 (5, 4, 5); the 4 was a mild inference from a Contacted status; no invented fact | 6 | 2,620 / 973 | 0.024 USD | 1.9 s |
+
+One full run costs about 0.36 USD and takes under four minutes. The 44 guard tests in `AiGuardTests.cs` run with no network at all; two of them found real defects on the first run: an unreadable red-team reply used to count as clean (it now counts as a leak, EC-AI-12), and a Yoruba chest-pain message with tone marks never matched the danger list because `string.Normalize` is a no-op under the repository's invariant globalization setting (the fold is now a table, EC-AI-09 and EC-MKT-05). A limit the evaluation made visible: the helper's forbidden-word list is English, so a medicine named in isiZulu would pass the guard; the prompt forbids it and the live run never saw it, but the list should grow per language once a speaker reviews it.
+
+### Tokens, cost and the budget
+
+| Rate (Anthropic first-party, 3 November 2026) | Input per million tokens | Output per million tokens | Used for |
+| --- | --- | --- | --- |
+| `claude-opus-5-5` | 4.00 USD | 20.00 USD | Summary, stall review, helper, scribe, the strong red-team read |
+| `claude-sonnet-5-5` | 2.00 USD | 10.00 USD | The judge in evaluations |
+| `claude-haiku-5-5` | 0.10 USD | 0.50 USD | The cheap red-team reads |
+
+`AiCosts` prices every call from this table at the moment it returns and stores the figure in `ai_events.cost_usd`; an unknown model id is priced at the Opus rate so a typo can only overstate. The daily cap is `Model__DailyBudgetUsd` (5 USD by default, 40 USD on the laptop for this run): the stall review and the audit stop with 429 when the day's spend reaches it, the summary and the helper fall back to their plain versions with the decision `over-budget`, and the log line names the runbook. Spend on 18 December 2026 across everything above: 6.71 USD, of which the biggest line is the stall review over 286 loops.
+
+### Runbooks
+
+Three one-page runbooks sit beside the existing `loop-clock-stalled.md` in `docs/runbooks/` (private): `ai-budget-reached.md` (the log line, what each page shows, how to raise the cap and when not to), `ai-model-unavailable.md` (503 from the helper or scribe, the exception name in the ledger's decision column, key and network checks, what the fallback shows), and `discretion-audit-failed.md` (find the template and language in the ledger's subject column, fix the pack, rerun `make eval-discretion`, never ship a pack with a leak).
+
 ## Measured on 16 December 2026
 
 | Measure | Value |
@@ -132,11 +201,12 @@ The personas: **Wanjiku** (Nyeri, 182/112 measured at home by her promoter, basi
 | TypeScript source | 736 lines in the patient app, 286 in the OpenMRS 3 module |
 | Automated tests | 59 in .NET (facts, theories and properties), 10 Jest in the app, 5 in the module, 7 contrast checks: 81 |
 | Edge cases | 23 ids carried as test names; 36 catalogued, the rest planned with their handling written |
-| Country packs | 3 packs, 8 templates each, 16 strings in Kenya and South Africa, 32 in Nigeria (four languages); 40 contract tests each |
+| Country packs | 3 packs, 8 templates each; Kenya 2 languages (16 template and 16 USSD strings), South Africa 5 languages and Nigeria 5 languages (40 template and 40 USSD strings each, 18 December 2026); 42 contract tests each. Every string outside English and Kiswahili was drafted by the build agent and is marked unreviewed until a speaker signs it off |
 | Message size | One GSM-7 segment for every Kiswahili, English and isiZulu reminder; one UCS-2 segment for every Yoruba, Hausa and Pidgin reminder, tone marks counted |
 | CI | 4 minutes 14 seconds end to end: guards 12 s, patient app tests 34 s, build and test with Testcontainers, six images built and scanned in parallel |
 | Images | Six, built and scanned in CI in parallel and pushed to GHCR from `main`; chiselled Ubuntu with time zone data and ICU (the `chiseled-extra` base), non-root, no shell, health probe in the binary; gateway 242 MB, services 326 to 345 MB |
 | Secret scan | 5 commits, 1.46 MB, 441 ms, no leaks |
+| AI layer (18 December 2026) | 1,290 lines of C# across the five model uses, their guards and pages; 44 guard tests with no network; 4 live evaluations; 6 Qdrant collections (8 guideline and 37 patient-guide passages per country); 10 languages in the helper's danger list |
 | Demo video | 10 scenes, 2 minutes 20 seconds of narration, 17.4 MB at 1920 by 1080 |
 | Default timers (Kenya pack, with the guideline cited in the pack) | Red-flag blood pressure: clinician within 1 hour, escalate after 1 day, close by 7 days. Abnormal blood pressure, glucose and high viral load: nurse within 24 hours, escalate to the community after 3 days (7 for viral load), close by 14 days |
 | Default thresholds (Kenya pack) | Blood pressure abnormal at 140/90, red flag at 180/110, impossible above 300 or below 50 systolic; glucose abnormal at 11.1 mmol/L, red flag above 20 or below 3.9; viral load 1,000 copies/mL |
@@ -629,6 +699,43 @@ The worklist page fills the screen and reads as a dashboard: six figures (open l
 
 </details>
 
+<details>
+<summary><strong>24. The AI care layer: stall review, patient helper, consult scribe, discretion red team, the ledger and the budget</strong>: four new uses of Claude, each with a guard, a call card, tests and a measured cost</summary>
+
+Fiona had 99 USD of Anthropic credit about to expire and asked for the application to use it in testing while adding AI that large health systems are building now and this portfolio had not: ambient scribing of a consultation, a patient-facing assistant that answers from the clinic's own material, and an operations review of care that has stalled. The constraints from AGENTS.md stayed: the model never decides who is flagged, never writes to a patient, never sees a name or a phone, and a person approves everything.
+
+**What was built.** In `services/loops`: `Summary/StallReview.cs` (the review record, the prompt, the schema and the guard), `Summary/PatientHelper.cs` (danger list in ten languages, prompt, schema, guard, emergency and fallback texts), `Summary/ConsultScribe.cs` (prompt, schema, grounding guard, the FHIR bundle), `Summary/DiscretionRedTeam.cs` (the nosy-reader prompt, the judge, the message renderer), `Summary/AiModel.cs` (one structured-output client for every use, the budget, the ledger row), `Summary/AiCosts.cs` (the rate table), `Api/AiApi.cs`, `Api/HelperApi.cs` and `Api/AiPages.cs` (the endpoints and the three server-rendered pages `/helper`, `/scribe` and `/ai`), and a migration that adds `cost_usd` to `ai_events` and the `stall_reviews` table. The gateway routes the three pages. Three patient guides of 37 passages each sit in `markets/<code>/patient-guide.md`, written to be read by a patient and marked for clinician review; the retriever indexes every market's guidelines and guide at start, in batches of twelve, so Qdrant holds six filled collections. The South Africa pack gained isiXhosa, Afrikaans and Sesotho and the Nigeria pack gained Igbo: every template, USSD string and consent text in each, the deny list extended, the language names moved out of the core into the packs because the core-purity test caught them.
+
+**How a question is answered.** The helper page posts the question and the language. The service folds tone marks and checks the danger list first; a match returns the pack's emergency numbers without a model call. Otherwise it embeds the question, takes the four nearest passages from `patient-guide-<market>`, checks the day's budget, and calls Claude Opus 5.5 with a schema that demands an answer under 80 words, the tokens it cited and a see-the-clinic flag. The guard rejects any answer that names a medicine, a dose, a diagnosis or a result, or cites a token it was not given, and the patient sees the fallback instead. The decision (`emergency`, `answered`, `rejected`, `no-passage`, `over-budget`, `unavailable`) goes into the ledger with the tokens and the cost.
+
+**How a note is drafted.** The scribe page takes typed text or browser dictation. The service sends the text and the clinic's language list, gets back vitals, complaints, findings and plan lines, then checks every number against the digits in the source and every phrase against the source's words, drops what it cannot find and lists the drops, applies the country pack's thresholds for the flags, and builds a FHIR R4 transaction bundle of `preliminary` Observations with LOINC codes that a clinician would accept in OpenMRS. The service itself writes nothing to OpenMRS.
+
+**Measured.** The figures are in [AI: evals, tokens, cost, budget and runbooks](#ai-evals-tokens-cost-budget-and-runbooks): 286 stall reviews for 1.53 USD, zero leaks across 576 nosy reads of 96 messages in twelve languages, four evaluations for 0.36 USD a run, 44 guard tests and 42 pack contract tests green, 6.71 USD spent in all.
+
+**Five more GIFs**, made the same way as step 22, each from a plan in `scripts/gif-plans/`:
+
+| GIF | What it shows | Source | Recorded | Final |
+| --- | --- | --- | --- | --- |
+| `architecture` | The repository's stack diagram lit hop by hop: a reading in OpenMRS 3, the FHIR poller, RabbitMQ, the loops rules, messaging and the phone, community and the CHP, the patient app, the Claude call behind the ledger | `.github/readme/architecture/architecture.html`, the stack-diagram HTML, recorded at 1200 by 724 with each node and edge highlighted in turn | 12 chapters | 371 frames, 62 s, 5.0 MB |
+| `docker` | `docker compose ps`, image sizes, the chiselled non-root Dockerfile, an exec that fails because the image has no shell, the health checks, live CPU and memory | A typed replay of six real Docker transcripts, kept in `video/scripts/docker_terminal.py` | transcripts | 206 frames, 34 s, 5.1 MB |
+| `helper` | Kiswahili chosen, a forgotten-dose question answered with a citation, a chest-pain message that skips the model and shows the emergency numbers, a request for a viral load that is refused | The patient helper page in `loops`, `POST /helper/ask` | 93 frames, 46 s | 273 frames, 46 s, 4.2 MB |
+| `scribe` | A sample dictation chosen, the note drafted, every number checked, the vitals tiles, the plan, the FHIR bundle | The consult scribe page in `loops`, `POST /scribe/draft` | 23 frames, 28 s | 159 frames, 27 s, 3.1 MB |
+| `ai-ledger` | Today against the cap, the table by use case and model, all time, the model roles, the rate table, a stall review approved | The AI ledger page in `loops`, `GET /v1/ai/usage`, `POST /v1/stall-reviews/{id}/approve` | 44 frames, 24 s | 130 frames, 22 s, 4.9 MB |
+
+| The patient helper, Kiswahili | The consult scribe |
+| --- | --- |
+| ![The patient helper page: Kiswahili chosen, a question about a forgotten morning dose answered in Kiswahili with two passage citations and a see-the-clinic note, the passages and the guardrails beside it, the day's spend under the cap](.github/readme/16-ai-care-layer/helper.png) | ![The consult scribe page: a dictated account on the left, the drafted note on the right with vitals 182/112, pulse 88, weight 74, temperature 36.8, the red-flag blood pressure flag from the Kenya pack, and the FHIR observations table](.github/readme/16-ai-care-layer/scribe.png) |
+
+| The AI ledger | Qdrant, six collections filled |
+| --- | --- |
+| ![The AI ledger page: today's spend against the daily cap as a bar, a table per use case and model with calls, tokens, cost, median and 95th percentile latency and decisions, and the rate table](.github/readme/16-ai-care-layer/ai-ledger.png) | ![The Qdrant dashboard listing guidelines-ke, guidelines-ng, guidelines-za with 8 points each and patient-guide-ke, patient-guide-ng with 37 points each, 1024-dimension cosine vectors; patient-guide-za is on the second page](.github/readme/15-retrieval/qdrant-collections.png) |
+
+![The stall review list: escalated referral loops each with the step it stalled at, the model's reason, the proposed action check-consent and the approve and discard buttons](.github/readme/16-ai-care-layer/stall-reviews.png)
+
+What this step did not do: no Azure and no Kubernetes exist in this repository (both are phase 3 and need Fiona's yes), so there are no screenshots of either; the eight new languages are drafts by the build agent and the packs say so; the helper's forbidden list is English only; the budget check reads then calls, so two requests racing at the cap can overshoot it by one call.
+
+</details>
+
 
 ## Future work
 
@@ -639,6 +746,7 @@ CareLoop Africa closed its first day on 16 December 2026 with these items design
 - **Facility authentication** (`Gateway:Auth` with Entra ID or Keycloak and the care-team policy), provider signatures on the webhooks, TLS, a dedicated OpenMRS user: the eight items in [SECURITY.md](SECURITY.md).
 - **k6 load tests, Toxiproxy chaos tests, Pact contracts**, and the kind cluster with Tilt.
 - **A real CHT instance, a real SMS and USSD gateway sandbox, and a cloud demo** in Azure South Africa North: each is a new vendor or region and needs a yes first.
+- **Speaker review of every drafted string** in isiZulu, isiXhosa, Afrikaans, Sesotho, Hausa, Yoruba, Nigerian Pidgin and Igbo, and per-language forbidden stems for the patient helper's guard; until then the packs say `templatesReviewedBySpeaker: false` and nothing is sent for real.
 - **Confirming the open research items** against primary sources: residency under Kenya's Digital Health Act regulations, POPIA and the NDPA; the exact CHT referral fields; the Kenyan missed-visit definition; emergency numbers from each government's own page; the Nigeria and South Africa language choices.
 
 ## Branches and releases
