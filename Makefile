@@ -6,7 +6,7 @@ COMPOSE := docker compose
 MARKET ?= ke
 SLN := CareLoopAfrica.slnx
 
-.PHONY: help up up-from-registry down build new-service seed test test-edge test-e2e test-web test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile test-o3 video eval-live eval-discretion ai-usage
+.PHONY: help up up-from-registry down build new-service seed test test-edge test-e2e test-web test-regression test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile test-o3 video eval-live eval-discretion ai-usage
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -50,6 +50,10 @@ test-e2e: ## End-to-end journey against the running stack (make up && make seed 
 test-web: ## Browser QA against the running stack (make up && make seed first): Playwright, then Selenium on the same Chromium
 	cd tests/web && npm ci --no-audit --no-fund && npx playwright install chromium && npx playwright test
 	cd tests/selenium && uv venv -q --allow-existing .venv && uv pip install -q --python .venv/bin/python -r pyproject.toml && CHROME="$$(ls $$HOME/.cache/ms-playwright/chromium-*/chrome-linux64/chrome | tail -1)" .venv/bin/pytest
+
+test-regression: ## Every test that guards a bug already found and fixed: .NET (trait Regression), then Playwright (@regression) and Selenium (-m regression) when the stack is up
+	MARKET=$(MARKET) $(DOTNET) test --solution $(SLN) --filter-trait "Category=Regression" --output Detailed
+	@if curl -sf localhost:8080/health/live >/dev/null; then cd tests/web && npx playwright test --grep @regression && cd ../selenium && CHROME="$$(ls $$HOME/.cache/ms-playwright/chromium-*/chrome-linux64/chrome | tail -1)" .venv/bin/pytest -m regression; else echo "stack not running: browser regression tests skipped (make up && make seed)"; fi
 
 test-contract: ## Pact contract tests between products
 	@echo "no Pact contracts: no other product calls CareLoop Africa"; exit 0

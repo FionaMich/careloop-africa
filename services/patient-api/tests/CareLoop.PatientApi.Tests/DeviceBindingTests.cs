@@ -11,7 +11,7 @@ namespace CareLoop.PatientApi.Tests;
 [Collection(IntegrationCollection.Name)]
 public sealed class DeviceBindingTests(IntegrationFixture fixture)
 {
-    [Fact, Trait("Category", "EdgeCase")]
+    [Fact, Trait("Category", "EdgeCase"), Trait("Category", "Regression")]
     public async Task EC_APP_005_a_second_phone_binds_as_pending_until_the_first_phone_confirms_it()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -36,7 +36,7 @@ public sealed class DeviceBindingTests(IntegrationFixture fixture)
         Assert.All(devices.EnumerateArray(), d => Assert.Equal("Active", d.GetProperty("status").GetString()));
     }
 
-    [Fact, Trait("Category", "EdgeCase")]
+    [Fact, Trait("Category", "EdgeCase"), Trait("Category", "Regression")]
     public async Task EC_APP_006_a_helper_phone_loses_access_at_its_end_date_and_is_told_to_wipe()
     {
         var ct = TestContext.Current.CancellationToken;

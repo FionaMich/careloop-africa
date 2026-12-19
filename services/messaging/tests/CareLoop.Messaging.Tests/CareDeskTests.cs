@@ -73,7 +73,7 @@ public sealed class CareDeskTests(IntegrationFixture fixture)
         Assert.Equal("already-decided", await ReasonAsync(await Approve(client, path, third)));
     }
 
-    [Fact, Trait("Category", "EdgeCase")]
+    [Fact, Trait("Category", "EdgeCase"), Trait("Category", "Regression")]
     public async Task EC_MSG_016_a_loop_closed_with_evidence_proposes_one_airtime_reward_even_when_the_event_arrives_twice()
     {
         using var client = fixture.App.CreateClient();
@@ -230,7 +230,7 @@ public sealed class CareDeskTests(IntegrationFixture fixture)
         Assert.Equal(loopId, call.LoopId);
     }
 
-    [Fact, Trait("Category", "EdgeCase")]
+    [Fact, Trait("Category", "EdgeCase"), Trait("Category", "Regression")]
     public async Task EC_MSG_023_two_patients_on_one_phone_both_reach_the_menu_and_one_stop_word_opts_both_out()
     {
         using var client = fixture.App.CreateClient();

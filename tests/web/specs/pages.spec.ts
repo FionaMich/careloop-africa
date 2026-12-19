@@ -11,7 +11,7 @@ const pages = [
 ];
 
 for (const p of pages) {
-  test(`${p.path} renders a full screen of synthetic data with a clean console`, async ({ page }) => {
+  test(`${p.path} renders a full screen of synthetic data with a clean console`, { tag: ['@regression', '@bug-page-404'] }, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });

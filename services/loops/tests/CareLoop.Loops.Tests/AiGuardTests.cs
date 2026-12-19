@@ -284,7 +284,7 @@ public sealed class AiGuardTests
         Assert.True(DiscretionRedTeam.Judge(Read("hypertension", 0.3), threshold: 0.3).Leaked);
     }
 
-    [Fact, Trait("Category", "EdgeCase")]
+    [Fact, Trait("Category", "EdgeCase"), Trait("Category", "Regression")]
     public void EC_AI_012_an_unreadable_read_counts_as_a_leak_so_a_broken_reader_fails_closed()
     {
         Assert.True(DiscretionRedTeam.Judge("{not json").Leaked);

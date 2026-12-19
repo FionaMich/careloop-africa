@@ -7,3 +7,4 @@ dependencies = ["selenium==4.38.0", "pytest==8.4.2"]
 [tool.pytest.ini_options]
 testpaths = ["."]
 addopts = "-v --junitxml=results/junit.xml"
+markers = ["regression: guards a bug that was found and fixed; must never fail again"]
