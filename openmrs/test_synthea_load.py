@@ -74,6 +74,10 @@ class IdempotentPatientTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "patient 400"):
             self.create("99999X1")
 
+    def test_a_refusal_says_why_openmrs_refused(self):
+        with self.assertRaisesRegex(RuntimeError, "already in use"):
+            self.create("99999X1")
+
 
 class WholeNumberReadingTests(unittest.TestCase):
     def test_a_decimal_glucose_is_sent_as_a_whole_number_because_ciel_887_refuses_decimals(self):

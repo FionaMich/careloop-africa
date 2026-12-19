@@ -85,7 +85,11 @@ def create_patient(body, openmrs=None):
     results = found.get("results", []) if found_status == 200 and isinstance(found, dict) else []
     if len(results) == 1:
         return results[0]["uuid"]
-    raise RuntimeError(f"patient {status}")
+    try:  # an error body comes back as text, cut at 400 characters
+        reason = json.loads(created)["error"]["message"]
+    except (ValueError, TypeError, KeyError):
+        reason = str(created)
+    raise RuntimeError(f"patient {status}: {reason[:120]}")
 
 
 def local_person(pat, index):
