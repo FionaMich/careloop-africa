@@ -57,6 +57,27 @@ Sixteen silent GIFs, each a real recording of the running stack on 18 December 2
 | --- | --- |
 | ![Playwright's HTML report from make test-web: 19 tests green, the drafter-refusal test opened with its steps, screenshot and video, then its trace with a snapshot before and after each action and the network tab filtered to the approval POST that came back 409](.github/readme/gifs/qa-report.gif) | ![A terminal typing back the real runs: 19 Playwright tests passed in 1.6 minutes, then 9 Selenium WebDriver tests passed on the same Chromium](.github/readme/gifs/qa-terminal.gif) |
 
+## Engineering practices, and where to see each one
+
+For a reviewer checking this repository against a senior .NET platform role: each practice, the code that does it, and the test, picture or record that proves it. Where something is designed but not running, the row says so.
+
+| Practice | Where it lives | Proof |
+| --- | --- | --- |
+| C# and .NET distributed microservices | Five .NET 10 services and a YARP gateway, each service with its own PostgreSQL database and its own migrator and application logins ([Architecture](#architecture)) | 181 .NET tests per country in CI; the architecture GIF lights one reading hop by hop |
+| Event-driven design | Wolverine on RabbitMQ: versioned integration events, a transactional outbox in each service, a durable inbox keyed by event id, one exchange per event and an inbox queue per service, dead-letter twins | the RabbitMQ GIF; `EC_SVC_03_every_integration_event_carries_its_short_name_as_message_identity` |
+| Idempotency | The inbox makes a redelivery a no-op; the poller skips a FHIR version already seen; an airtime reward carries an idempotency key; every seed and loader run converges on the same state | `EC_MSG_001_the_same_event_delivered_twice_is_applied_once` in every service, against real RabbitMQ; `EC_MSG_016_..._even_when_the_event_arrives_twice`; `EC_AI_004_indexing_twice_leaves_one_point_per_passage...` |
+| Out-of-order events and failure modes | An encounter closes a loop only if it is newer than the loop; each inbox is consumed in order and every event carries the patient as its partition key, ready for sharding by patient when one consumer is too slow; the poller keeps its cursor when OpenMRS fails; the summary still serves when the vector store or the model is down | `EC_LOOP_007_an_encounter_after_the_loop_opened_closes_it_but_an_older_one_does_not`; `EC_AI_005_with_qdrant_down_...`; `EC_OPS_003_with_no_model_...`; `EC_SVC_001_one_service_down_others_still_routed`; `EC_SVC_002_upstream_timeout_...` |
+| Retries with limits | Wolverine retries then dead-letters; the seed and the Synthea loader retry a 5xx with backoff; the guideline index retries at start-up | the dead-letter alert; [issue #9](https://github.com/FionaMich/careloop-africa/issues/9) and its regression test |
+| Kubernetes | A Helm chart per service in `deploy/charts/`: an Argo Rollouts canary (a plain Deployment when Rollouts is off), a default-deny `NetworkPolicy`, a `PodDisruptionBudget`, a KEDA `ScaledObject` that scales on request rate from Prometheus, a workload-identity `ServiceAccount`, secrets from the CSI secret store | every chart renders its seven resources with `helm template`; not yet deployed to a cluster |
+| Azure | The charts are written for AKS (workload identity, Key Vault through the CSI driver); the messaging layer switches from RabbitMQ to Azure Service Bus topics with a managed identity when `ServiceBus:Namespace` is set ([`CareLoopService.cs`](services/shared/CareLoop.Platform/CareLoopService.cs)); the collector can export to Application Insights with one exporter | coded and designed, not run: no test exercises Service Bus yet, health data residency waits on ADR 0002, and Azure is a paid service that needs Fiona's approval first |
+| Observability | OpenTelemetry traces, metrics and logs from every service; domain metrics; Prometheus with SLO recording rules and burn-rate alerts; Grafana Cloud export behind a saved token ([Observability](#observability-metrics-traces-slos-and-alerts)) | `EC_OPS_07_...` (no patient in a metric label); `EC_GOV_001_...` (no canary in a log) |
+| Guardrails | SLOs in `ops/slos.yaml`; alerts with runbooks; gitleaks before commit and in CI; Trivy failing CI on any fixable CRITICAL or HIGH finding; images pushed only from a green `main`; the `e2e` workflow on those exact images | the CI GIF; [QA in the release process](#qa-in-the-release-process) |
+| Testing as a discipline | Unit, integration on real containers, contract tests across three country packs, browser end to end with Playwright and Selenium, live AI evaluations; every edge case and every fixed bug carries its id in the test name | [Testing](#testing); the QA GIFs; `make test-edge`, `make test-regression` |
+| AI tooling across the workflow | Built with Claude Code under [AGENTS.md](AGENTS.md): plan approval per phase, test first, a review before each commit, a learning note per section. In the product, five guarded model calls, each with a call card, an evaluation and a cost ledger | [AI: evals, tokens, cost, budget and runbooks](#ai-evals-tokens-cost-budget-and-runbooks); the AI ledger GIF |
+| The Campfire Rule | Leave the code better than you found it, in its own commit. Loading 10,000 Synthea patients exposed the CIEL padding bug that kept glucose and viral load out of the seed ([#10](https://github.com/FionaMich/careloop-africa/issues/10)); a red CI run exposed a flaky metrics test that listened to other tests' threads (d72b16f); writing this section found the architecture table naming an event that does not exist (`ServiceRequested`, really `ReferralRecorded`) | each fixed in its own commit with a test where one was possible |
+| On-call as feedback | Every failure becomes an issue, a fix, a regression test and, when no test can guard it, an alert. The `e2e` workflow opened [issue #9](https://github.com/FionaMich/careloop-africa/issues/9) by itself; [issue #6](https://github.com/FionaMich/careloop-africa/issues/6) became the `InboxWithoutConsumer` alert; each alert links to a runbook | [Bugs: found, reproduced, tracked, fixed and guarded](#bugs-found-reproduced-tracked-fixed-and-guarded); [Runbooks](#runbooks) |
+| Event sourcing | Not used. Each loop is stored as its current state plus an append-only list of steps (`LoopStep`: when, what, by), which the chart panel shows as its history. The current state is what the worklist sorts on 10,000 patients, and nothing here needs to replay or rebuild past states, so full event sourcing would add a projection to maintain with no reader for it | [`Loop.cs`](services/loops/src/CareLoop.Loops/Domain/Loop.cs) |
+
 ## Platforms and what CareLoop Africa builds on each
 
 | Platform | What it is | What CareLoop Africa builds there | Why this one |
@@ -84,7 +105,7 @@ Drawn from what runs in `docker-compose.yml`, not from the plan. Events carry id
 
 | Service | Owns | Reads | Publishes |
 | --- | --- | --- | --- |
-| `openmrs-integration` | The last-seen cursor per FHIR resource, recorded responses for tests, the read-only MCP server | OpenMRS 3 over FHIR R4 and REST, signed in with a session (ADR 0005) | `ObservationRecorded`, `EncounterRecorded`, `MedicationRequested`, `ReturnVisitScheduled`, `ServiceRequested` |
+| `openmrs-integration` | The last-seen cursor per FHIR resource, recorded responses for tests, the read-only MCP server | OpenMRS 3 over FHIR R4 and REST, signed in with a session (ADR 0005) | `ObservationRecorded`, `EncounterRecorded`, `MedicationRequested`, `ReturnVisitScheduled`, `ReferralRecorded`, `PatientRegistered`, `PatientDeceased` |
 | `loops` | The loop state machine (Pending, Open, Contacted, Scheduled, Escalated, Closed), clinician rules and thresholds, timers and escalation, the worklist, the summary guard and `ai_events` | Events from the other four services | `LoopOpened`, `LoopEscalated`, `LoopClosed`, `CommunityTaskRequested`, `MessageRequested` |
 | `community` | Follow-up tasks, referrals, promoter assignments, the eight-a-day cap | The CHT webhook, `CommunityTaskRequested`, `LoopClosed` | `CommunityReferralReceived`, `CommunityTaskCompleted` |
 | `messaging` | Consents per channel, encrypted phone numbers, approved templates, the USSD session, delivery receipts, the simulator | `MessageRequested`, the gateway webhooks | `MessageSent`, `PatientReplied`, `RescheduleChosen` |
@@ -120,6 +141,55 @@ The threat model, the trust boundaries, the network layout and the eight things 
 - **Images and charts.** Chiselled Ubuntu base with no shell, non-root, read-only root filesystem, dropped capabilities, resource limits, a pod disruption budget, a workload identity per service account, secrets from a secret store through the CSI driver. Trivy fails CI on any CRITICAL or HIGH finding with a fix.
 - **Secrets.** gitleaks runs in pre-commit and in CI, a forbidden-files check refuses a tracked `.env` or key, and the example env file holds empty values. The history has been scanned: five commits, 1.46 MB, no leaks.
 
+## Standards: FHIR R4, the clinical codes and the community shape
+
+CareLoop Africa invents no record format. It reads the medical record in HL7 FHIR R4, the international standard for exchanging health records as typed resources over REST, and it names every reading by the code OpenMRS already gives it.
+
+**Reading OpenMRS over FHIR R4.** `openmrs-integration` is the only service that talks to OpenMRS, through the FHIR2 module at `/openmrs/ws/fhir2/R4/` ([`OpenmrsClient.cs`](services/openmrs-integration/src/CareLoop.OpenmrsIntegration/Infrastructure/OpenmrsClient.cs)). It never writes there.
+
+| FHIR resource | What CareLoop Africa takes from it | Event it publishes |
+| --- | --- | --- |
+| `Patient` | the FHIR id, the community id, whether deceased (names stay in OpenMRS) | `PatientRegistered`, `PatientDeceased` |
+| `Observation` | the code, the value, the unit and the time of blood pressure (systolic and diastolic as components), glucose, viral load and the return-visit date | `ObservationRecorded`, `ReturnVisitScheduled` |
+| `Encounter` | the patient and the time, which closes a loop as seen when it is newer than the loop | `EncounterRecorded` |
+| `ServiceRequest` | an active referral and its reason code | `ReferralRecorded` |
+| `MedicationRequest` | the date the supply runs out, never the medicine's name | `MedicationRequested` |
+
+**How the poll works** ([`Poller.cs`](services/openmrs-integration/src/CareLoop.OpenmrsIntegration/Infrastructure/Poller.cs)):
+
+1. For each type, ask for everything changed since the cursor: `Observation?_lastUpdated=ge2026-12-19T05:00:00Z&_sort=_lastUpdated&_count=100`, oldest first, following the bundle's `next` links. OpenMRS writes those links with its own host name, so only the query part is kept and sent to our own base address.
+2. Read each listed resource back by id, so the event carries the version OpenMRS holds now, not the one the search listed.
+3. Skip a resource whose `meta.versionId` was already seen (the `seen` table), so a re-listed record publishes nothing.
+4. Write the events through the outbox and move the cursor in the same transaction. If OpenMRS is down or answers 5xx, the cursor stays where it was and the next pass resumes from the same point.
+
+**The codes.** A reading is matched by its LOINC code. OpenMRS 3's demo dictionary often carries only the CIEL concept, so [`FhirMapper.cs`](services/openmrs-integration/src/CareLoop.OpenmrsIntegration/Infrastructure/FhirMapper.cs) maps CIEL to LOINC as well.
+
+| Reading | LOINC | CIEL | Rule it feeds |
+| --- | --- | --- | --- |
+| Systolic blood pressure | 8480-6 | 5085 | blood pressure red flag and high band |
+| Diastolic blood pressure | 8462-4 | 5086 | the same |
+| Blood pressure panel | 85354-9 | | groups the two |
+| Glucose, mg/dL | 2339-0 | 887 | high glucose |
+| HIV-1 viral load, copies/mL | 25836-8 | 856 | high viral load |
+| Return visit date | | 5096 | missed visit |
+
+A CIEL concept's uuid is its code padded with `A` to 36 characters (`887AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA`). The seed got this wrong for three-digit codes until [issue #10](https://github.com/FionaMich/careloop-africa/issues/10), and the regression test now checks every code it uses. Synthea's conditions arrive as SNOMED CT: hypertension 59621000, type 2 diabetes 44054006, HIV 86406008. The loader turns them into the readings above. Country thresholds and timers sit next to each code in `markets/<code>/pack.json`, each with the guideline it came from.
+
+**What CareLoop Africa writes in FHIR.** One thing. The consult scribe turns a nurse's dictation into a FHIR `Bundle` of type `transaction` holding one `Observation` per vital sign, with status `preliminary` and its LOINC code (`EC_AI_011_the_fhir_bundle_has_one_preliminary_observation_per_vital_with_its_loinc_code`). The nurse reviews it. CareLoop Africa never posts it to OpenMRS.
+
+**The community side.** A referral from a community health promoter arrives as a Community Health Toolkit `data_record`, the shape the CHT documents for its OpenMRS integration (`form`, `fields`, `reported_date`, `contact`), parsed down to ids, codes and the reading ([`CommunityApi.cs`](services/community/src/CareLoop.Community/Api/CommunityApi.cs), `A_cht_referral_report_parses_with_ids_codes_and_the_reading_only`). A follow-up goes back to the promoter as a CHT task document.
+
+**The other standards in use.**
+
+| Standard | Where |
+| --- | --- |
+| Model Context Protocol | The read-only OpenMRS MCP server: `openmrs_patient_summary` (sex, ten-year age band, never a name), `openmrs_recent_observations` (LOINC code, value, unit, date) and `openmrs_open_referrals`, each scoped to the patient in the caller's session |
+| OpenAPI 3 | Every service serves its own document (`Serves_its_OpenAPI_document` in each service's tests) |
+| OpenTelemetry (OTLP) and W3C trace context | Traces, metrics and logs from every service to the collector; one trace follows a request across the gateway and the bus |
+| Prometheus exposition format | The collector serves every service's metrics at `:8889`; RabbitMQ serves its own at `:15692/metrics/per-object` |
+| E.164 | Every phone number, stored only in `messaging` and `patient-api`, encrypted |
+| BCP 47 language tags | Template languages in each pack (Kenya `sw`, `en`; South Africa `zu`, `en`, `xh`, `af`, `st`; Nigeria `en`, `ha`, `yo`, `pcm`, `ig`) |
+
 ## Testing
 
 | Command | What it proves |
@@ -132,6 +202,8 @@ The threat model, the trust boundaries, the network layout and the eight things 
 | `make test-mobile` | The patient app's ten Jest tests: red-flag bands, the offline outbox, PIN lock and wipe after ten wrong tries, server-wins merge, no forbidden word in any string. |
 | `make test-o3` | The OpenMRS 3 module's logic: worklist order, deadline wording, loop descriptions by rule and value, no close as Seen or Transferred without evidence (`EC_LOOP_03`), URL encoding. |
 | `make test-web` | Browser QA against the running stack: 19 Playwright tests, then 9 Selenium WebDriver tests on the same Chromium. Every web page renders a full screen with a clean console, no staff page shows a phone number, the worklist filters add up, the care desk refuses a drafter's own approval and a reply that names a test, the USSD menu names no condition, a danger sign skips the model, and the gateway refuses a burst with 429. Needs `make up && make seed`; `make test-e2e` runs it too. |
+| `make test-regression` | Every test that guards a bug already fixed: .NET tests with the trait `Regression`, then Playwright `@regression` and Selenium `-m regression` when the stack is up. See "The regression suite" below. |
+| `make seed-synthea` | A Synthea population with local names, loaded into OpenMRS through its REST API at low priority. See "Synthetic patients at scale". |
 | `make test-all` | All of the above, as CI runs it. `make chaos`, `make load` and `make test-contract` print that they are not built and exit cleanly rather than claim tests that do not exist. |
 
 **Every country, every push.** CI runs the whole .NET suite three times, once per country pack, as three parallel jobs, and the container images are published only when all three pass. Run 50326564791 (commit 0aa17e9, 18 December 2026):
@@ -170,20 +242,20 @@ What the Playwright tests prove, by file:
 | `pages.spec.ts` | 9 | `/worklist`, `/care`, `/simulator`, `/helper`, `/scribe` and `/ai` each render more than 80 words of synthetic data with no script error and no failed request in the console. `/worklist`, `/care` and `/ai` never show a number in E.164 form |
 | `care.spec.ts` | 3 | The nurse who drafted a campaign is refused when she approves it (must-refuse), then her draft is rejected so the desk is left clean. A chat reply naming a viral load test is stopped by the deny list and never joins the thread; a plain reply goes through. The delivery log has exactly the columns When, Patient, Template, Language, Status and Provider, and no number or condition word in it |
 | `worklist.spec.ts` | 4 | Each owner filter shows only patients with a loop that owner holds, and the loop rows left on screen equal the count on its chip. The late filter shows only loops past their first-contact deadline |
-| `simulator.spec.ts` | 1 | A basic phone dials the USSD code, chooses 1, and neither screen names a condition, a medicine or a result |
+| `simulator.spec.ts` | 1 | A basic phone dials the USSD code, chooses 1, and neither screen names a condition, a medicine or a result, nor shows a blank date (issue #1) |
 | `helper.spec.ts` | 1 | A chest-pain message comes back as an emergency answered by `rules`, not by a model, and the emergency card shows. No credit is spent |
-| `z-rate-limit.spec.ts` | 1 | 130 requests at once from one address: some come back 429, none come back anything else, and `/health/live` still answers. It runs last because it spends the address's minute |
+| `z-rate-limit.spec.ts` | 1 | 400 requests at once from one address: some come back 429 because the limit is 300 a minute, none come back anything else, and `/health/live` still answers. It runs last because it spends the address's minute |
 
 The Selenium tests repeat the six page checks through WebDriver's console log, and three journeys with the keyboard: the USSD menu to the next visit with no condition named, the Nurse filter hiding every card without a nurse loop, and a danger sign typed and sent with Enter.
 
 **What the suites found on their first runs.**
 
 1. **A 404 on every load of the care desk and the phone simulator.** Selenium's console check failed where Playwright's page-error check had passed: both pages first called `/v1/...` at the root, which the gateway does not route, and only then retried under `/messaging`. The pages now try the gateway path first (commit f9664cb), and Playwright's page check now fails on console errors too, so the two tools agree.
-2. **The gateway's limit is tight for a real clinic.** The gateway allows 100 requests a minute from one address. One care desk tab left open polls six endpoints every five seconds, 72 requests a minute, and every click adds seven more. Two nurses behind one clinic router would already see 429s. The suites pace themselves under the limit (`specs/fixtures.ts`, and a wait in `conftest.py`) instead of raising it, because the limit is a security control and changing it is Fiona's decision. The options are a higher limit per address, or a limit per signed-in user once staff sign in.
+2. **The gateway's limit is tight for a real clinic.** The gateway allows 100 requests a minute from one address. One care desk tab left open polls six endpoints every five seconds, 72 requests a minute, and every click adds seven more. Two nurses behind one clinic router would already see 429s. The limit is a security control, so the suites paced themselves under it until Fiona decided: on 19 December she raised it to 300 a minute per client (commit 8d1e9a3, issue #2). A limit per signed-in person replaces it when staff sign-in lands.
 3. **Two of my own test assumptions were wrong.** The worklist's Community chip counts loops (286), while the filter leaves one card per patient (35), so the first version of the filter test compared loops with cards. And the first Selenium USSD test was named "in Kiswahili", but it never checked the language, and its screenshot showed the reply in English, because that synthetic phone's consent language is English. It is now named for what it proves.
-4. **The USSD next-visit reply still reads "Your next visit: -."** when no visit is booked (`Menu.cs`), as the Selenium screenshot below shows. The fix needs a new sentence in all twelve languages of the three packs, and patient-facing wording changes only with Fiona's and a speaker's approval, so it stays open.
+4. **The USSD next-visit reply read "Your next visit: -."** when no visit was booked (`Menu.cs`), as the Selenium screenshot below shows. A new sentence would have needed twelve translations and a speaker's review, so the fix reuses wording that is already approved: with no visit booked, "My next visit" opens the day picker (commit 12f9336, issue #1, edge case EC-MSG-24). The test was written first and failed in all three countries.
 
-**What runs where.** The browser suites need the whole stack up, OpenMRS included, so they run on the laptop with `make test-web` and not yet in CI. CI runs the .NET suites for all three countries on every push. The two browser runs above were on the Kenya pack, on 18 December 2026: Playwright 19 of 19 in 1.6 minutes, Selenium 9 of 9. Both reports stay local (`tests/web/playwright-report/`, `tests/selenium/results/`), and `npx playwright show-report` opens the HTML one.
+**What runs where.** The browser suites need the whole stack up, OpenMRS included. They run on the laptop with `make test-web`, and in GitHub Actions in the `e2e` workflow after every green `ci` run on `main` and every night (see "QA in the release process" below). CI runs the .NET suites for all three countries on every push. The two browser runs above were on the Kenya pack, on 18 December 2026: Playwright 19 of 19 in 1.6 minutes, Selenium 9 of 9. Both reports stay local (`tests/web/playwright-report/`, `tests/selenium/results/`), and `npx playwright show-report` opens the HTML one.
 
 ![Playwright's HTML report: 19 passed, 0 failed, grouped by file, each test with its time, its video and a View Trace link](.github/readme/26-qa/playwright-report.jpg)
 
@@ -193,7 +265,182 @@ The Selenium tests repeat the six page checks through WebDriver's console log, a
 
 | Selenium: the USSD menu | Selenium: the Nurse filter | Selenium: a danger sign |
 | --- | --- | --- |
-| ![Selenium's final screenshot of the phone simulator: the USSD screen reads "Your next visit: -." for a phone with no visit booked, the known gap above](.github/readme/26-qa/selenium-ussd.jpg) | ![Selenium's final screenshot of the worklist with the Nurse filter on: one patient card, a missed return visit owned by the nurse after escalation from the promoter](.github/readme/26-qa/selenium-worklist-nurse.jpg) | ![Selenium's final screenshot of the patient helper: a chest-pain message typed in English, answered at once with the emergency number 999 and a Kiswahili emergency message, because Kiswahili is the selected language](.github/readme/26-qa/selenium-helper-danger.jpg) |
+| ![Selenium's final screenshot of the phone simulator: the USSD screen reads "Your next visit: -." for a phone with no visit booked, before the fix in issue #1](.github/readme/26-qa/selenium-ussd.jpg) | ![Selenium's final screenshot of the worklist with the Nurse filter on: one patient card, a missed return visit owned by the nurse after escalation from the promoter](.github/readme/26-qa/selenium-worklist-nurse.jpg) | ![Selenium's final screenshot of the patient helper: a chest-pain message typed in English, answered at once with the emergency number 999 and a Kiswahili emergency message, because Kiswahili is the selected language](.github/readme/26-qa/selenium-helper-danger.jpg) |
+
+### The QA practice, mapped to a QA automation role
+
+Each line of a typical QA and test automation brief, where it lives in this repository, and the evidence a reviewer can open.
+
+| Practice | Where | Evidence |
+| --- | --- | --- |
+| Automated tests for the critical workflows | 132 .NET test methods in seven projects, 19 Playwright and 9 Selenium tests, the scripted journey `scripts/e2e.sh`, 13 Jest and 9 module tests, 3 Maestro app flows, 2 seed tests | Every critical workflow (a reading opens a loop, a referral arrives, a discreet SMS goes out, USSD reschedules, a loop closes with evidence, the app syncs offline) is covered at two layers or more: see the coverage table below |
+| Functional, integration, regression and end-to-end testing | Functional: the rules per service. Integration: Testcontainers starts real PostgreSQL and RabbitMQ. Regression: `make test-regression`. End to end: `make test-e2e` and the `e2e` workflow | The test pyramid below, with counts |
+| Identify, reproduce, document and track bugs | GitHub Issues with a bug form (`.github/ISSUE_TEMPLATE/bug.yml`): severity, found by, steps from `make up && make seed`, expected, actual, evidence, regression test | [Issues #1 to #9](https://github.com/FionaMich/careloop-africa/issues?q=is%3Aissue), every one with its root cause and fix commit |
+| Validate fixes and keep them fixed | A bug is closed only with a test that failed before the fix and passes after it, tagged `Regression` (.NET), `@regression` (Playwright) or `regression` (pytest) | The red and green runs for issue #1 and issue #9 below |
+| Testing in the development and release process | Pre-commit gitleaks; `ci` on every push and pull request for three countries; container images published only after every suite and a Trivy scan pass; the `e2e` workflow after every green `ci` on `main` | The pipeline table below |
+| Monitor automated tests and investigate failures | The `e2e` workflow runs nightly as well, writes one summary table with flaky tests, keeps traces for 14 days and opens or comments on an `e2e-failure` issue by itself | Issue #9, opened by the first run, triaged and fixed the same morning |
+
+**Critical workflows and the layers that test them.**
+
+| Workflow | Unit and rules | Integration (real PostgreSQL and RabbitMQ) | Edge cases by id | Browser (Playwright, Selenium) | Scripted journey |
+| --- | --- | --- | --- | --- | --- |
+| A high reading opens a loop with an owner and a deadline | `LoopRulesTests` | `PlatformTests` (outbox, idempotent inbox) | EC-LOOP-01 to 09, EC-SVC-01 to 03 | worklist filters | yes |
+| A community referral arrives and comes back closed | community service tests | yes | EC-SVC-03 (a referral from community opens a loop in loops) | worklist | yes |
+| A discreet SMS goes out, in the patient's language, only with consent | `MenuAndDiscretionTests`, pack contract tests ×3 countries | `CareDeskTests` | EC-MSG-01 to 24 | care desk deny list, simulator | yes, with the canary scan |
+| USSD: next visit, another day, call me back | `Menu.Answer` tests | `CareDeskTests` | EC-MSG-04, 23, 24 | simulator (both tools) | yes |
+| A loop closes only with evidence and proposes one reward | domain tests | `EC_MSG_016` through the bus | EC-LOOP-03, EC-MSG-16 | | |
+| The AI summary is grounded and approved, a danger sign skips the model | `AiGuardTests`, golden set | | EC-AI-01 to 12 | helper danger path | |
+| The patient app locks, wipes and syncs offline | Jest | `DeviceBindingTests` | EC-APP-01 to 11 | | Maestro |
+| The gateway refuses floods and keeps health checks open | `GatewayTests` | | | `z-rate-limit.spec.ts` | |
+
+**The test pyramid.**
+
+| Layer | Count | Runs | Time |
+| --- | --- | --- | --- |
+| Unit and rules (.NET, Jest, node) | about 110 methods, more cases once theories run per country | every push, three countries in parallel | seconds |
+| Integration with Testcontainers | about 30 methods across the five services and the gateway | every push | about 2 minutes a country |
+| Edge cases by id | 77 tagged methods, reported as a table in the job summary | every push, per country | inside the above |
+| Regression | 6 .NET methods (one runs per country and language), 8 Playwright, 7 Selenium, 2 Python | every push (.NET, Python) and every e2e run (browser) | inside the above |
+| Browser end to end | 19 Playwright, 9 Selenium, the 8-step scripted journey | after every green `ci` on `main`, nightly, and on the laptop | about 3 minutes once the stack is up |
+| Live AI evaluation | 4, skipped without a key | `make eval-live` by hand | minutes, spends credit |
+
+### Bugs: found, reproduced, tracked, fixed and guarded
+
+Every bug the suites or the live stack found is a closed GitHub issue that a stranger can follow: how to reproduce it from `make up && make seed`, what should happen, what happened, the root cause, the commit that fixed it, and the test that guards it.
+
+| Issue | Severity | Found by | What was wrong | Class | Fix | Guarded by |
+| --- | --- | --- | --- | --- | --- | --- |
+| [#1](https://github.com/FionaMich/careloop-africa/issues/1) | S3 | live stack, then both browser suites | USSD "Your next visit: -." with no visit booked | product | 12f9336 | `EC_MSG_024_...` per country and language; `simulator.spec.ts` |
+| [#2](https://github.com/FionaMich/careloop-africa/issues/2) | S2 | Playwright | gateway limit of 100 a minute blocks two nurses on one network | product | 8d1e9a3 | `z-rate-limit.spec.ts` |
+| [#3](https://github.com/FionaMich/careloop-africa/issues/3) | S3 | Selenium | a 404 in the console on every care desk load | product | f9664cb | `pages.spec.ts`; Selenium page tests |
+| [#4](https://github.com/FionaMich/careloop-africa/issues/4) | S2 | live stack | USSD answered 500 on a phone two patients share | product | 7c37787 | `EC_MSG_023_...` |
+| [#5](https://github.com/FionaMich/careloop-africa/issues/5) | S2 | live stack, dead-letter queue | Wolverine could not build the `LoopClosed` handler, so no rewards | product | da2f7b9 | `EC_MSG_016_...` through the bus |
+| [#6](https://github.com/FionaMich/careloop-africa/issues/6) | | live stack | a stray second consumer on `messaging.inbox` | environment | process stopped | the `InboxWithoutConsumer` alert |
+| [#7](https://github.com/FionaMich/careloop-africa/issues/7) | S4 | CI country matrix | two tests built Kenyan numbers that the other packs refuse | test | 0aa17e9 | `EC_APP_005_...`, `EC_APP_006_...` in za and ng |
+| [#8](https://github.com/FionaMich/careloop-africa/issues/8) | S3 | live AI evaluation | the red team's reader was cut at 300 tokens and failed for the wrong reason | test harness | b8eb1d7 | `EC_AI_012_...` (fails closed) |
+| [#9](https://github.com/FionaMich/careloop-africa/issues/9) | S3 | the `e2e` workflow, by itself | the seed crashed on the HTML page OpenMRS serves while it starts | harness and workflow | 2600b82 | `openmrs/test_seed.py` in `ci` |
+| [#10](https://github.com/FionaMich/careloop-africa/issues/10) | S2 | the Synthea loader's live test | glucose and viral load were never seeded: a CIEL uuid for a three-digit code came out 35 characters and 404ed, and a comment blamed the dictionary | product (seed) | 2b5ff63 | `CielTests` in `openmrs/test_seed.py` |
+
+**One bug end to end: issue #1.** The live stack showed the dash; the Selenium screenshot above kept the evidence. The test came first, `EC_MSG_024_with_no_visit_booked_my_next_visit_offers_days_instead_of_a_dash_in_every_language`, and it runs once per country over every language of the pack. Against the old code it failed in all three countries with `ng en ends the session with nothing to do`. The fix is two lines in `Menu.cs` and reuses the approved day-picker wording, so no translation needed review. The same test then passed with the other nine menu tests, the Playwright and Selenium USSD tests gained an assertion that the screen never shows `: -`, and the issue was closed with links to both. The GIF below replays it.
+
+### The regression suite
+
+`make test-regression` runs every test that guards a bug already fixed, across the three tools, so a release can be checked against the project's own history in a few minutes:
+
+```bash
+make test-regression          # .NET (trait Regression), then Playwright --grep @regression and pytest -m regression when the stack is up
+```
+
+The tag is part of the definition of done for a bug: the issue form asks for the regression test by name, and a bug is not closed without one. Prevention that is not a test is named as such (issue #6 is guarded by an alert, not a test).
+
+### QA in the release process
+
+| Stage | Runs | What blocks |
+| --- | --- | --- |
+| Pre-commit | gitleaks, the commit-message hook | a secret, a forbidden file |
+| `ci`, every push and pull request | guards (gitleaks, forbidden files); the patient app (tsc, Jest); the OpenMRS 3 module build; the .NET build and every test for Kenya, then again for South Africa and Nigeria in parallel; the edge-case table; the design-token contrast test; the seed tests | any red test in any country |
+| `ci`, images | six images built and scanned by Trivy; pushed to GHCR only from `main` and only after every test job passed | a CRITICAL or HIGH finding with a fix |
+| `e2e`, after every green `ci` on `main`, nightly at 05:00 Nairobi time, and by hand | the whole stack started from those scanned images, seeded, then `scripts/e2e.sh`, Playwright and Selenium; one summary table; traces, videos, screenshots and service logs kept 14 days | a failed journey opens or updates the `e2e-failure` issue |
+
+A test that passes only on its retry in CI is reported as **flaky**, not green (Playwright `retries: 1` when `CI` is set, counted by `tests/web/scripts/summary.mjs`). A flaky test is treated as a bug in the test or the product, never re-run until it passes.
+
+### Monitoring the tests and triaging failures
+
+When a run fails, the first question is which kind of failure it is, because each has a different owner and a different fix.
+
+| Class | How to tell | Real example here |
+| --- | --- | --- |
+| Product bug | the same steps fail by hand; the trace shows the product doing the wrong thing | #1, #3, #4, #5 |
+| Test bug | the product is right and the assertion or the data is wrong | #7, #8; the Selenium test named "in Kiswahili" that never checked the language |
+| Harness or workflow bug | the failure is in setup, seeding or the pipeline, before any assertion runs | #9 |
+| Environment | the failure moves with the machine, not the commit; the same commit is green elsewhere | #6; the 19 December Testcontainers timeouts below |
+| Flake | passes on retry or alone, fails beside other tests | `EC_OPS_07`: green locally, red in CI on 7ec53e1 because the loop meter is static and loops opened by tests running in parallel reached its listener; it now listens only to its own thread (d72b16f) |
+
+**Issue #9, the monitor working.** The first `e2e` run after the workflow was added failed and opened issue #9 by itself. The job summary showed the seed step red and every browser step skipped. The log showed a `JSONDecodeError` in `seed.py`: OpenMRS answers 200 with an HTML page while it is still starting, the readiness check had accepted any 200, and the seed parsed the page as JSON. A second, separate failure was the workflow's own: Selenium ran after its setup had been skipped and failed with `uv: command not found`. The regression test (`openmrs/test_seed.py`) serves that HTML page from a local server and was red against the old seed with the same error; the seed now reads it as not ready and keeps waiting, the readiness check asks for an authenticated session, and Selenium runs only when Playwright ran. The triage is written on the issue, and it closes when the next run is green.
+
+**An environment failure, investigated rather than retried.** On 19 December, after a reboot, four Testcontainers tests failed locally in setup with `HttpRequestException` from Docker's create-container call. The inner exception was a timeout, the load average was 17 with 65% of CPU time waiting on the disk, and seventeen containers were starting at once. The same four tests passed in CI on the same commit. Classified as environment: nothing in the product changed, and the fix was to stop the other project's containers so one stack ran at a time.
+
+## Observability: metrics, traces, SLOs and alerts
+
+A nurse does not file a ticket when the worklist is slow. She stops opening it. So the stack has to say when it is unhealthy before anyone has to complain, and it has to say so without ever carrying a patient into a metric, a label, a log or a trace.
+
+**The pipeline.**
+
+```
+5 services + gateway --OTLP--> OpenTelemetry collector --:8889--> Prometheus (:9090) --> recording rules --> alerts
+   (traces, metrics, logs;        (batch; Prometheus exporter        ^                        (ops/slos.yaml)
+    PatientDataScrubber on         with service_name label)          |
+    every log record)                    |                RabbitMQ :15692/metrics/per-object
+                                         +--(only when a token is saved)--> Grafana Cloud (OTLP over HTTPS)
+```
+
+- **Traces.** Every service runs the OpenTelemetry SDK for ASP.NET Core, HttpClient and Wolverine ([`CareLoopService.cs`](services/shared/CareLoop.Platform/CareLoopService.cs)). The W3C `traceparent` header follows a request from the gateway into a service and across RabbitMQ, so one trace shows a reading arriving, a loop opening and a message being proposed.
+- **Logs.** Structured logs over OTLP. A `PatientDataScrubber` processor runs on every log record before any exporter. `EC_GOV_001_a_canary_value_written_through_ILogger_never_reaches_the_log_sink` writes a canary patient's values through `ILogger` and proves none reaches the sink, once per service.
+- **Metrics.** ASP.NET Core's request histogram (`http_server_request_duration_seconds`), .NET runtime metrics, Wolverine's own meters, and the domain meters below. The collector ([`infra/otel/collector.yaml`](infra/otel/collector.yaml)) serves them all on `:8889`, and Prometheus ([`infra/prometheus/prometheus.yml`](infra/prometheus/prometheus.yml)) scrapes that and RabbitMQ's per-queue endpoint every 15 seconds.
+
+**Domain metrics: what the product is doing, not only whether it is up.**
+
+| Metric | Type | Labels | Recorded when |
+| --- | --- | --- | --- |
+| `careloop_loops_opened_total` | counter | `type`, `market` | a rule opens a loop |
+| `careloop_loops_first_contact_hours` | histogram (1, 4, 12, 24, 48, 72, 168 h) | `type`, `market` | a loop moves from Open to Contacted: hours from the record in OpenMRS to the first attempt |
+| `careloop_loops_escalated_total` | counter | `type`, `market`, `to` | a timer passes and the loop goes to the next owner |
+| `careloop_loops_closed_total` | counter | `type`, `market`, `reason` | a loop closes, with its reason (`Seen`, `Transferred`, `Died`, `DataErrorResolved`, `Declined`, `Duplicate`) |
+| `careloop_messages_total` | counter | `outcome` (sent, refused), `template`, `market` | a message is sent or refused by consent or discretion |
+
+Labels are a closed list: loop type, country, owner role, close reason, template id. Never a patient reference, a reading, a phone number or a free-text reason, because a label is stored forever and shown to anyone with dashboard access. `EC_OPS_07_a_loop_through_its_whole_life_reports_counts_and_hours_but_never_a_patient_or_a_reading` drives a canary loop (`KE-CANARY-777`, 182/112) through its whole life and fails if `CANARY` or `182` reaches any label. Code lives in [`LoopMetrics.cs`](services/loops/src/CareLoop.Loops/Domain/LoopMetrics.cs).
+
+**Service level objectives** ([`ops/slos.yaml`](ops/slos.yaml), 28-day windows):
+
+| SLO | Objective | Measured as | Why this number |
+| --- | --- | --- | --- |
+| Gateway availability | 99.5% | requests through the gateway that do not end in 5xx | 0.5% of 28 days is about 3.4 hours of errors, the most a facility should see in a month |
+| Worklist latency | 95% under 500 ms | `loops` `/worklist` requests in the 0.5 s bucket | the worklist opens at the start of every shift, on slow facility networks |
+| First contact within 24 hours | 99% | `careloop_loops_first_contact_hours` at or under 24 | the brief's headline measure: a high reading nobody acts on is the problem this product exists for |
+
+**Alerts** ([`infra/prometheus/rules.yml`](infra/prometheus/rules.yml)). The availability SLO uses multi-window burn-rate alerts from the Google SRE workbook. A fast burn pages only when the short window confirms the long one, so a single bad minute never wakes anyone.
+
+| Alert | Fires when | Severity | Runbook |
+| --- | --- | --- | --- |
+| `GatewayErrorBudgetBurnFast` | errors above 14.4 x budget (7.2%) over 1 hour and over 5 minutes: two days of budget gone in an hour | page | [gateway errors](#runbook-gateway-errors) |
+| `GatewayErrorBudgetBurnSlow` | errors above 6 x budget (3%) over 6 hours and over 30 minutes | ticket | [gateway errors](#runbook-gateway-errors) |
+| `WorklistSlow` | more than 5% of worklist requests over 500 ms for 10 minutes | ticket | [worklist slow](#runbook-worklist-slow) |
+| `FirstContactLate` | more than 1% of first contacts after 24 hours, for 30 minutes | page | [first contact late](#runbook-first-contact-late) |
+| `DeadLetters` | any message in a `*.dead-letter` queue for 10 minutes | page | [dead letters](#runbook-dead-letters) |
+| `InboxWithoutConsumer` | a service inbox queue with no consumer for 5 minutes | page | [dead letters](#runbook-dead-letters) |
+
+The last two have no error budget because one lost event can be one loop that never opened. `InboxWithoutConsumer` exists because of [issue #6](https://github.com/FionaMich/careloop-africa/issues/6): a stray second consumer on `messaging.inbox` took half the messages. The lesson was to count consumers before trusting a queue, and the alert now does the counting.
+
+**Running it.** `make up` starts Prometheus on `http://127.0.0.1:9090` (bound to localhost, seven days of retention). Targets are at `/targets`, rules at `/rules`, alerts at `/alerts`. To also send everything to Grafana Cloud, run `scripts/set-grafana-token.sh`. It asks for the stack's OTLP endpoint, instance id and an access-policy token (metrics, logs and traces write) with hidden input, writes them to the git-ignored `.env` with mode 600, and restarts the collector with [`infra/otel/collector.grafana.yaml`](infra/otel/collector.grafana.yaml) layered on. That adds `deployment.environment=local-demo` and `data.classification=synthetic` to every signal. With no token, nothing leaves the laptop.
+
+**Azure Monitor and Application Insights.** The collector is the contrib build, which includes the `azuremonitor` exporter. Adding it with an Application Insights connection string sends the same traces, metrics and logs to Azure with no change to any service. It is not configured, because an Azure region for health data waits on ADR 0002 and on Fiona's approval.
+
+### Runbooks
+
+#### Runbook: gateway errors
+
+1. Open `http://127.0.0.1:9090/graph` and run `sum by (service_name, http_route, http_response_status_code) (rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))` to see which upstream and which route.
+2. A 502 or 504 from the gateway alone means an upstream is down or slow: `docker compose ps`, then that service's `/health/ready`. Its readiness check names the dependency (database or broker) that failed.
+3. A 429 is not a 5xx and does not burn the budget. If a facility reports 429s, the limit is `Gateway:RateLimit:PerMinute` (300 a minute per client or IP, [issue #2](https://github.com/FionaMich/careloop-africa/issues/2)).
+4. Roll back the last image if the errors began with a deploy: `make up-from-registry` with the previous `sha-` tag.
+
+#### Runbook: worklist slow
+
+1. `histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name="loops",http_route="/worklist"}[5m])))` gives the p95.
+2. Find a slow trace for `GET /worklist` and see whether the time is in PostgreSQL or in the service.
+3. Check the open-loop count with `sum(careloop_loops_opened_total) - sum(careloop_loops_closed_total)`. The worklist reads every open loop of the facility, so a sudden jump in open loops (a bulk import, a lowered threshold) is the usual cause.
+
+#### Runbook: first contact late
+
+1. `sum by (type, market) (increase(careloop_loops_opened_total[1h]))` against `sum by (type, market) (increase(careloop_loops_first_contact_hours_count[1h]))` shows which loop type and country are behind.
+2. `sum by (outcome, template) (increase(careloop_messages_total[1h]))`. A rise in `refused` means consent or the discretion check is stopping messages, which is correct behaviour, and the loop should have gone to the community health promoter instead.
+3. Check that `community.inbox` and `messaging.inbox` have consumers (the `InboxWithoutConsumer` alert) and that the SMS gateway answers.
+
+#### Runbook: dead letters
+
+1. `rabbitmq_queue_messages{queue=~".*dead.*"}` names the queue; the RabbitMQ console (`http://127.0.0.1:15672`, local only) shows the message headers, including Wolverine's exception type. The body holds ids and codes only.
+2. Fix the handler, then replay from the dead-letter queue. Every consumer is idempotent by event id, so a replay never applies an event twice (`EC_MSG_001_the_same_event_delivered_twice_is_applied_once`, run against real RabbitMQ in each service).
+3. Write the incident on a GitHub issue with the bug form and add the regression test, as was done for [issue #5](https://github.com/FionaMich/careloop-africa/issues/5).
 
 ## AI: evals, tokens, cost, budget and runbooks
 
