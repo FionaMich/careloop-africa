@@ -18,6 +18,9 @@ public sealed class OpenmrsOptions
     public int PageSize { get; set; } = 100;
     /// <summary>Pages read per type in one pass. Each pass commits on its own, so a long catch-up is saved batch by batch (issue #17).</summary>
     public int PagesPerPass { get; set; } = 5;
+    /// <summary>Longer than OpenMRS's slowest catch-up search: under load the first page took 34 s, and a shorter timeout
+    /// fails every pass, so the cursor never moves (issue #20).</summary>
+    public int TimeoutSeconds { get; set; } = 120;
 }
 
 public sealed class OpenmrsUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
@@ -30,7 +33,7 @@ public sealed class OpenmrsClient(HttpClient http, OpenmrsOptions options)
     public static void Configure(HttpClient http, OpenmrsOptions options)
     {
         http.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/ws/fhir2/R4/");
-        http.Timeout = TimeSpan.FromSeconds(30);
+        http.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
         http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/fhir+json"));
         if (options.Username.Length > 0)
         {
@@ -69,7 +72,11 @@ public sealed class OpenmrsClient(HttpClient http, OpenmrsOptions options)
         {
             response = await http.GetAsync(url, ct);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
+        {
+            throw new OpenmrsUnavailableException($"OpenMRS did not answer within {http.Timeout.TotalSeconds:0} s", e);
+        }
+        catch (HttpRequestException e)
         {
             throw new OpenmrsUnavailableException("OpenMRS unreachable", e);
         }
