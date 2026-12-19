@@ -54,6 +54,13 @@ groups:
         annotations:
           summary: "Messages are waiting in dead-letter queue {{ $labels.queue }}"
           runbook: README.md#runbook-dead-letters
+      - alert: OutboxNotDraining
+        expr: min by (service_name) (min_over_time(wolverine_outbox_count_Messages[10m])) > 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "The outbox of {{ $labels.service_name }} has not been empty once in 10 minutes"
+          runbook: README.md#runbook-outbox-not-draining
       - alert: InboxWithoutConsumer
         expr: sum by (queue) (rabbitmq_queue_consumers{queue=~".*inbox.*"}) == 0
         for: 5m
