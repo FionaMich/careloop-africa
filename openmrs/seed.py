@@ -13,7 +13,7 @@ COMMUNITY = os.environ.get("COMMUNITY_URL", "http://localhost:8092")
 INTEGRATION = os.environ.get("OPENMRS_INTEGRATION_URL", "http://localhost:8094")
 MARKET = os.environ.get("MARKET", "ke")
 NOW = datetime.now(timezone.utc)
-CIEL = lambda n: f"{n}AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"  # the uuid shape CIEL concepts carry in the reference application
+CIEL = lambda n: str(n).ljust(36, "A")  # a CIEL concept uuid is its code padded with A to 36 characters (issue #10)
 
 # Synthetic phone numbers per market (the market pack validates the country code). Invented, not allocated numbers.
 PHONES = {"ke": "+2547000001", "za": "+277000000", "ng": "+23470000000"}
@@ -63,9 +63,13 @@ def first(path, **q):
 
 
 def concept(ciel):
-    status, body = rest(f"concept/{CIEL(ciel)}")
-    if status != 200:  # the 3.x demo dictionary lacks a few CIEL codes; the observation is skipped and said so, the rest of the seed still lands
-        print(f"concept CIEL {ciel} is missing from this OpenMRS; observations with it are skipped")
+    for attempt in range(5):  # a busy OpenMRS times out (503 here); only a 404 means the dictionary lacks the concept
+        status, body = rest(f"concept/{CIEL(ciel)}")
+        if status != 503:
+            break
+        time.sleep(5 * (attempt + 1))
+    if status != 200:  # skipped and said so; the rest of the seed still lands
+        print(f"concept CIEL {ciel} not available ({status}); observations with it are skipped")
         return None
     return body["uuid"]
 

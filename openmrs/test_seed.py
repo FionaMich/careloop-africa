@@ -32,5 +32,13 @@ class SeedCallTests(unittest.TestCase):
         self.assertEqual(status, 503)
 
 
+class CielTests(unittest.TestCase):
+    def test_a_ciel_concept_uuid_is_its_code_padded_with_a_to_36_characters_for_three_digit_codes_too(self):
+        # Issue #10: glucose (887) and viral load (856) were built 35 characters long, so OpenMRS answered 404.
+        self.assertEqual(seed.CIEL(887), "887AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+        self.assertEqual(seed.CIEL(5085), "5085AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+        self.assertTrue(all(len(seed.CIEL(c)) == 36 for c in (856, 887, 5085, 5086, 5096, 165300)))
+
+
 if __name__ == "__main__":
     unittest.main()

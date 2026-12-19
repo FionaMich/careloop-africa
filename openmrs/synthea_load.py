@@ -14,12 +14,12 @@ Reads Synthea's CSV export (patients, observations, conditions), which is a frac
 Idempotent: a state file maps each Synthea id to its OpenMRS uuid, so a second run adds only what is new.
 Standard library only, like seed.py. Usage: make seed-synthea MARKET=ke POPULATION=2000
 """
-import csv, hashlib, json, os, sys, threading
+import csv, hashlib, json, os, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 import seed
-from seed import COMMUNITY, INTEGRATION, MESSAGING, NOW, OPENMRS, call, concept, first, new_identifier
+from seed import COMMUNITY, INTEGRATION, MESSAGING, NOW, OPENMRS, call, concept, first
 
 SOURCE = os.environ.get("SYNTHEA_DIR", "synthea/csv")
 MARKET = os.environ.get("MARKET", "ke")
@@ -50,10 +50,27 @@ NAMES = {
 lock = threading.Lock()
 
 
+def send(method, url, body=None, auth=True):
+    """seed.call with retries: a busy OpenMRS answers slowly or with a starting page (503 here); a 4xx is not retried."""
+    for attempt in range(5):
+        status, out = call(method, url, body, auth=auth)
+        if status not in (500, 502, 503, 504):
+            return status, out
+        time.sleep(3 * (attempt + 1))
+    return status, out
+
+
 def pick(seq, key):
     """A deterministic choice: the same Synthea patient always gets the same name, town and language."""
     items = seq.split()
     return items[int(hashlib.sha256(key.encode()).hexdigest(), 16) % len(items)]
+
+
+def identifier(source):
+    status, body = send("POST", f"{OPENMRS}/ws/rest/v1/idgen/identifiersource/{source}/identifier", {})
+    if status not in (200, 201):
+        raise RuntimeError(f"identifier {status}")
+    return body["identifier"]
 
 
 def local_person(pat, index):
@@ -89,10 +106,14 @@ def load(pat, index, ids, state):
     if pat["id"] in state:
         return "skipped"
     p = local_person(pat, index)
+    try:
+        ident = identifier(ids["id_source"])
+    except RuntimeError as e:
+        return str(e)
     body = {"person": {"names": [{"givenName": p["given"], "familyName": p["family"]}], "gender": p["gender"], "birthdate": p["birthdate"],
                        "addresses": [{"cityVillage": p["city"], "country": p["country"]}]},
-            "identifiers": [{"identifier": new_identifier(), "identifierType": ids["id_type"], "location": ids["location"], "preferred": True}]}
-    status, created = call("POST", f"{OPENMRS}/ws/rest/v1/patient", body)
+            "identifiers": [{"identifier": ident, "identifierType": ids["id_type"], "location": ids["location"], "preferred": True}]}
+    status, created = send("POST", f"{OPENMRS}/ws/rest/v1/patient", body)
     if status not in (200, 201):
         return f"patient {status}"
     ref = created["uuid"]
@@ -101,12 +122,12 @@ def load(pat, index, ids, state):
         obs = [{"concept": c, "value": v} for c, v in visits[when].items()]
         if hiv and when == times[-1] and ids["return_visit"]:
             obs.append({"concept": ids["return_visit"], "value": (when + timedelta(days=30)).date().isoformat()})
-        call("POST", f"{OPENMRS}/ws/rest/v1/encounter", {"patient": ref, "encounterType": ids["vitals"], "location": ids["location"],
+        send("POST", f"{OPENMRS}/ws/rest/v1/encounter", {"patient": ref, "encounterType": ids["vitals"], "location": ids["location"],
                                                        "encounterDatetime": when.strftime("%Y-%m-%dT%H:%M:%S.000+0000"), "obs": obs})
     adult = (NOW.date().year - int(p["birthdate"][:4])) >= 18
     if adult and index % 7:  # about one adult in seven has no phone on record, as in a real register
-        call("PUT", f"{MESSAGING}/v1/consents/{ref}", {"phone": p["phone"], "language": p["lang"], "disclosureRecorded": True, "birthYear": int(p["birthdate"][:4])}, auth=False)
-    call("PUT", f"{COMMUNITY}/v1/patients/{ref}/chp", {"chpRef": p["chp"]}, auth=False)
+        send("PUT", f"{MESSAGING}/v1/consents/{ref}", {"phone": p["phone"], "language": p["lang"], "disclosureRecorded": True, "birthYear": int(p["birthdate"][:4])}, auth=False)
+    send("PUT", f"{COMMUNITY}/v1/patients/{ref}/chp", {"chpRef": p["chp"]}, auth=False)
     with lock:
         state[pat["id"]] = ref
     return "loaded"
@@ -117,7 +138,7 @@ def main():
     if not os.path.exists(os.path.join(SOURCE, "patients.csv")):
         sys.exit(f"no Synthea CSV export in {SOURCE}")
     ids = dict(location=first("location", q="Outpatient Clinic")["uuid"], vitals=first("encountertype", q="Vitals")["uuid"],
-               id_type=first("patientidentifiertype", q="OpenMRS ID")["uuid"], return_visit=concept(5096),
+               id_type=first("patientidentifiertype", q="OpenMRS ID")["uuid"], id_source=first("idgen/identifiersource", v="default")["uuid"], return_visit=concept(5096),
                concepts={c: concept(c) for c in set(LOINC_TO_CIEL.values())})
     files = read_population(ids["concepts"])[:LIMIT]
     print(f"{len(files)} living patients with readings in the last {DAYS} days", flush=True)
