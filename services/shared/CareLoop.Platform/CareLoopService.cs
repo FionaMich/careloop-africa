@@ -240,7 +240,8 @@ public static class CareLoopService
             })
             .WithMetrics(m =>
             {
-                m.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation().AddRuntimeInstrumentation().AddMeter("Wolverine", "CareLoop.*");
+                // Wolverine names its meter "Wolverine:<service>", so a plain "Wolverine" matched nothing: no outbox, inbox or dead-letter counts.
+                m.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation().AddRuntimeInstrumentation().AddMeter("Wolverine*", "CareLoop.*");
                 if (otlp)
                 {
                     m.AddOtlpExporter();
