@@ -1,0 +1,63 @@
+# From ops/slos.yaml. Burn-rate alerts follow the multi-window pattern in the Google SRE workbook: page when the
+# budget burns 14.4x too fast over 1 hour and 5 minutes, ticket when it burns 6x over 6 hours and 30 minutes.
+groups:
+  - name: slo-sli
+    rules:
+      - record: slo:gateway_errors:ratio_rate5m
+        expr: sum(rate(http_server_request_duration_seconds_count{service_name="gateway",http_response_status_code=~"5.."}[5m])) / clamp_min(sum(rate(http_server_request_duration_seconds_count{service_name="gateway"}[5m])), 1e-9)
+      - record: slo:gateway_errors:ratio_rate1h
+        expr: sum(rate(http_server_request_duration_seconds_count{service_name="gateway",http_response_status_code=~"5.."}[1h])) / clamp_min(sum(rate(http_server_request_duration_seconds_count{service_name="gateway"}[1h])), 1e-9)
+      - record: slo:gateway_errors:ratio_rate30m
+        expr: sum(rate(http_server_request_duration_seconds_count{service_name="gateway",http_response_status_code=~"5.."}[30m])) / clamp_min(sum(rate(http_server_request_duration_seconds_count{service_name="gateway"}[30m])), 1e-9)
+      - record: slo:gateway_errors:ratio_rate6h
+        expr: sum(rate(http_server_request_duration_seconds_count{service_name="gateway",http_response_status_code=~"5.."}[6h])) / clamp_min(sum(rate(http_server_request_duration_seconds_count{service_name="gateway"}[6h])), 1e-9)
+      - record: slo:worklist_slow:ratio_rate5m
+        expr: 1 - sum(rate(http_server_request_duration_seconds_bucket{service_name="loops",http_route="/worklist",le="0.5"}[5m])) / clamp_min(sum(rate(http_server_request_duration_seconds_count{service_name="loops",http_route="/worklist"}[5m])), 1e-9)
+      - record: slo:first_contact_late:ratio
+        expr: 1 - sum(careloop_loops_first_contact_hours_bucket{le="24"}) / clamp_min(sum(careloop_loops_first_contact_hours_count), 1e-9)
+
+  - name: slo-alerts
+    rules:
+      - alert: GatewayErrorBudgetBurnFast
+        expr: slo:gateway_errors:ratio_rate1h > (14.4 * 0.005) and slo:gateway_errors:ratio_rate5m > (14.4 * 0.005)
+        labels: { severity: page, slo: gateway-availability }
+        annotations:
+          summary: Gateway is spending its 28-day error budget 14x too fast
+          runbook: README.md#runbook-gateway-errors
+      - alert: GatewayErrorBudgetBurnSlow
+        expr: slo:gateway_errors:ratio_rate6h > (6 * 0.005) and slo:gateway_errors:ratio_rate30m > (6 * 0.005)
+        labels: { severity: ticket, slo: gateway-availability }
+        annotations:
+          summary: Gateway errors will exhaust the budget within days
+          runbook: README.md#runbook-gateway-errors
+      - alert: WorklistSlow
+        expr: slo:worklist_slow:ratio_rate5m > 0.05
+        for: 10m
+        labels: { severity: ticket, slo: worklist-latency }
+        annotations:
+          summary: More than 5% of worklist loads take over 500 ms
+          runbook: README.md#runbook-worklist-slow
+      - alert: FirstContactLate
+        expr: slo:first_contact_late:ratio > 0.01
+        for: 30m
+        labels: { severity: ticket, slo: first-contact-within-24h }
+        annotations:
+          summary: More than 1% of loops waited over 24 hours for a first contact
+          runbook: README.md#runbook-first-contact-late
+
+  - name: messaging-safety
+    rules:
+      - alert: DeadLetters
+        expr: sum by (queue) (rabbitmq_detailed_queue_messages{queue=~".*dead.*|.*error.*"}) > 0
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "Messages are waiting in dead-letter queue {{ $labels.queue }}"
+          runbook: README.md#runbook-dead-letters
+      - alert: InboxWithoutConsumer
+        expr: sum by (queue) (rabbitmq_detailed_queue_consumers{queue=~".*inbox.*"}) == 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Queue {{ $labels.queue }} has no consumer"
+          runbook: README.md#runbook-dead-letters

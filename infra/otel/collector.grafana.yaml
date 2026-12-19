@@ -1,0 +1,33 @@
+# Merged over collector.yaml when GRAFANA_OTLP_TOKEN is set (scripts/set-grafana-token.sh): every signal also goes to
+# Grafana Cloud over OTLP. Logs have passed the patient-data scrubber in each service before they reach the collector,
+# and metric labels are types and country codes only (EC-OPS-07). Synthetic data only.
+extensions:
+  basicauth/grafana:
+    client_auth:
+      username: ${env:GRAFANA_OTLP_INSTANCE_ID}
+      password: ${env:GRAFANA_OTLP_TOKEN}
+
+exporters:
+  otlphttp/grafana:
+    endpoint: ${env:GRAFANA_OTLP_ENDPOINT}
+    auth:
+      authenticator: basicauth/grafana
+
+processors:
+  resource/env:
+    attributes:
+      - { key: deployment.environment, value: local-demo, action: upsert }
+      - { key: data.classification, value: synthetic, action: upsert }
+
+service:
+  extensions: [basicauth/grafana]
+  pipelines:
+    traces:
+      processors: [resource/env, batch]
+      exporters: [debug, otlphttp/grafana]
+    metrics:
+      processors: [resource/env, batch]
+      exporters: [prometheus, otlphttp/grafana]
+    logs:
+      processors: [resource/env, batch]
+      exporters: [debug/logs, otlphttp/grafana]

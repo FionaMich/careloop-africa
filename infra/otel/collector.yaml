@@ -1,4 +1,5 @@
-# Local collector: receives every signal over OTLP and prints it. In Azure the same services export to
+# Local collector: receives every signal over OTLP. Metrics are served to Prometheus on :8889; traces and logs are
+# printed. collector.grafana.yaml adds Grafana Cloud when a token is in .env. In Azure the same services export to
 # Application Insights instead; nothing in the services changes, only OTEL_EXPORTER_OTLP_ENDPOINT.
 receivers:
   otlp:
@@ -16,6 +17,10 @@ exporters:
     verbosity: basic
   debug/logs:
     verbosity: detailed
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    resource_to_telemetry_conversion:
+      enabled: true
 
 service:
   pipelines:
@@ -26,7 +31,7 @@ service:
     metrics:
       receivers: [otlp]
       processors: [batch]
-      exporters: [debug]
+      exporters: [prometheus]
     logs:
       receivers: [otlp]
       processors: [batch]

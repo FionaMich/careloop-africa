@@ -55,9 +55,26 @@ services:
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.115.1
-    command: ["--config=/etc/otelcol/config.yaml"]
+    # The Grafana Cloud overlay is added only when a token is in .env (scripts/set-grafana-token.sh).
+    command: --config=/etc/otelcol/config.yaml ${GRAFANA_OTLP_TOKEN:+--config=/etc/otelcol/grafana.yaml}
+    environment:
+      GRAFANA_OTLP_ENDPOINT: ${GRAFANA_OTLP_ENDPOINT:-}
+      GRAFANA_OTLP_INSTANCE_ID: ${GRAFANA_OTLP_INSTANCE_ID:-}
+      GRAFANA_OTLP_TOKEN: ${GRAFANA_OTLP_TOKEN:-}
     volumes:
       - ./infra/otel/collector.yaml:/etc/otelcol/config.yaml:ro
+      - ./infra/otel/collector.grafana.yaml:/etc/otelcol/grafana.yaml:ro
+
+  prometheus:
+    image: prom/prometheus:v3.8.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d", "--web.enable-lifecycle"]
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/rules.yml:/etc/prometheus/rules.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on: [otel-collector, rabbitmq]
 
   gateway:
     build: { context: ., dockerfile: gateway/Dockerfile }
@@ -237,5 +254,6 @@ services:
 volumes:
   qdrant-data:
   postgres-data:
+  prometheus-data:
   openmrs-data:
   openmrs-db-data:
