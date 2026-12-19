@@ -16,6 +16,8 @@ public sealed class OpenmrsOptions
     public bool PollingEnabled { get; set; } = true;
     public int PollEverySeconds { get; set; } = 20;
     public int PageSize { get; set; } = 100;
+    /// <summary>Pages read per type in one pass. Each pass commits on its own, so a long catch-up is saved batch by batch (issue #17).</summary>
+    public int PagesPerPass { get; set; } = 5;
 }
 
 public sealed class OpenmrsUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
@@ -36,12 +38,15 @@ public sealed class OpenmrsClient(HttpClient http, OpenmrsOptions options)
         }
     }
 
-    /// <summary>Everything of a type updated at or after <paramref name="since"/>, oldest first, following <c>next</c> links.</summary>
-    public async Task<List<Resource>> ChangedSinceAsync(string resourceType, DateTimeOffset since, CancellationToken ct)
+    /// <summary>What of a type changed at or after <paramref name="since"/>, oldest first, following <c>next</c> links for
+    /// <see cref="OpenmrsOptions.PagesPerPass"/> pages; <c>More</c> says a later pass has more to read.</summary>
+    public async Task<(List<Resource> Resources, bool More)> ChangedSinceAsync(string resourceType, DateTimeOffset since, CancellationToken ct)
     {
         var results = new List<Resource>();
         var url = $"{resourceType}?_lastUpdated=ge{since.UtcDateTime:yyyy-MM-dd'T'HH:mm:ss}Z&_sort=_lastUpdated&_count={options.PageSize}";
-        for (var page = 0; url is not null && page < 50; page++)
+        // Past the cap only while every resource read is still at the cursor's own time: stopping there would leave the
+        // cursor where it was, and every later pass would read the same pages again.
+        for (var page = 0; url is not null && (page < options.PagesPerPass || results.LastOrDefault()?.Meta?.LastUpdated <= since); page++)
         {
             var bundle = await GetAsync<Bundle>(url, ct) ?? new Bundle();
             results.AddRange(bundle.Entry.Select(e => e.Resource).OfType<Resource>());
@@ -51,7 +56,7 @@ public sealed class OpenmrsClient(HttpClient http, OpenmrsOptions options)
             url = string.IsNullOrEmpty(query) ? null : http.BaseAddress!.ToString().TrimEnd('/') + query;
         }
 
-        return results;
+        return (results, url is not null);
     }
 
     /// <summary>The read-back check: fetch the resource by id so the event carries the version OpenMRS holds now, not the one the search listed.</summary>

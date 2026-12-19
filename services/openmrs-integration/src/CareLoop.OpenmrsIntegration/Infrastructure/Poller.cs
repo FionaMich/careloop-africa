@@ -10,7 +10,7 @@ using Wolverine.EntityFrameworkCore;
 
 namespace CareLoop.OpenmrsIntegration.Infrastructure;
 
-public sealed record PollReport(int Read, int Published, IReadOnlyDictionary<string, string?> Errors);
+public sealed record PollReport(int Read, int Published, IReadOnlyDictionary<string, string?> Errors, bool More);
 
 /// <summary>
 /// One pass: for each resource type, read what changed since the cursor, read each candidate back by id, turn new
@@ -25,6 +25,7 @@ public sealed class PollPass(OpenmrsClient client, IDbContextOutbox<OpenmrsInteg
     public async Task<PollReport> RunAsync(CancellationToken ct)
     {
         int read = 0, published = 0;
+        var more = false;
         var errors = new Dictionary<string, string?>();
         foreach (var type in Types)
         {
@@ -37,7 +38,8 @@ public sealed class PollPass(OpenmrsClient client, IDbContextOutbox<OpenmrsInteg
 
             try
             {
-                var changed = await client.ChangedSinceAsync(type, cursor.LastUpdated, ct);
+                var (changed, typeHasMore) = await client.ChangedSinceAsync(type, cursor.LastUpdated, ct);
+                more |= typeHasMore;
                 read += changed.Count;
                 var newest = cursor.LastUpdated;
                 foreach (var listed in changed.Where(r => r.Id is not null))
@@ -74,7 +76,7 @@ public sealed class PollPass(OpenmrsClient client, IDbContextOutbox<OpenmrsInteg
         // Once per pass: a Wolverine outbox sends what it holds at its first flush and only stores what comes after, so
         // a flush per type left every event after the first type in the outbox table, never sent (issue #14).
         await outbox.SaveChangesAndFlushMessagesAsync(ct);
-        return new PollReport(read, published, errors);
+        return new PollReport(read, published, errors, more);
     }
 
     private async Task<Resource?> ReadBackAsync(Resource listed, CancellationToken ct) => listed switch
@@ -155,9 +157,15 @@ public sealed class Poller(IServiceProvider services, OpenmrsOptions options, IL
         {
             try
             {
-                await using var scope = services.CreateAsyncScope();
-                var report = await scope.ServiceProvider.GetRequiredService<PollPass>().RunAsync(stoppingToken);
-                if (report.Published > 0) logger.LogInformation("Poll published {Published} events from {Read} resources", report.Published, report.Read);
+                // A pass is capped and commits on its own; while one was capped the next starts at once (issue #17).
+                PollReport report;
+                do
+                {
+                    await using var scope = services.CreateAsyncScope();
+                    report = await scope.ServiceProvider.GetRequiredService<PollPass>().RunAsync(stoppingToken);
+                    if (report.Published > 0) logger.LogInformation("Poll published {Published} events from {Read} resources", report.Published, report.Read);
+                }
+                while (report.More);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
