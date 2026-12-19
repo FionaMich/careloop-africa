@@ -82,12 +82,29 @@ def local_person(pat, index):
                 chp=f"chp-{town.lower()}-{int(hashlib.sha256(sid.encode()).hexdigest(), 16) % 3 + 1:02d}")
 
 
+# Synthea's CSV columns (its CSV data dictionary). In append mode Synthea writes no header row, so a file that does not
+# start with its own first column name is read with these.
+COLUMNS = {
+    "patients.csv": "Id,BIRTHDATE,DEATHDATE,SSN,DRIVERS,PASSPORT,PREFIX,FIRST,MIDDLE,LAST,SUFFIX,MAIDEN,MARITAL,RACE,ETHNICITY,GENDER,BIRTHPLACE,ADDRESS,CITY,STATE,COUNTY,FIPS,ZIP,LAT,LON,HEALTHCARE_EXPENSES,HEALTHCARE_COVERAGE,INCOME",
+    "observations.csv": "DATE,PATIENT,ENCOUNTER,CATEGORY,CODE,DESCRIPTION,VALUE,UNITS,TYPE",
+    "conditions.csv": "START,STOP,PATIENT,ENCOUNTER,SYSTEM,CODE,DESCRIPTION",
+}
+
+
+def table(name, source=None):
+    columns = COLUMNS[name].split(",")
+    f = open(os.path.join(source or SOURCE, name), newline="")
+    headed = f.readline().startswith(columns[0] + ",")
+    f.seek(0)
+    return csv.DictReader(f) if headed else csv.DictReader(f, fieldnames=columns)
+
+
 def read_population(concepts):
     """Patients alive today, each with their observations from the last DAYS days grouped by visit time, and HIV status."""
     since = (NOW - timedelta(days=DAYS)).replace(tzinfo=None)
     people = {r["Id"]: {"id": r["Id"], "gender": r["GENDER"], "birthDate": r["BIRTHDATE"], "visits": {}, "hiv": False}
-              for r in csv.DictReader(open(os.path.join(SOURCE, "patients.csv"))) if not r["DEATHDATE"]}
-    for r in csv.DictReader(open(os.path.join(SOURCE, "observations.csv"))):
+              for r in table("patients.csv") if not r["DEATHDATE"]}
+    for r in table("observations.csv"):
         ciel = concepts.get(LOINC_TO_CIEL.get(r["CODE"]))
         person = people.get(r["PATIENT"])
         if not ciel or person is None or r["TYPE"] != "numeric":
@@ -95,7 +112,7 @@ def read_population(concepts):
         when = datetime.fromisoformat(r["DATE"].replace("Z", "+00:00")).replace(tzinfo=None)
         if when >= since:
             person["visits"].setdefault(when, {})[ciel] = round(float(r["VALUE"]), 1)
-    for r in csv.DictReader(open(os.path.join(SOURCE, "conditions.csv"))):
+    for r in table("conditions.csv"):
         if r["CODE"] in HIV and r["PATIENT"] in people:
             people[r["PATIENT"]]["hiv"] = True
     return [p for _, p in sorted(people.items()) if p["visits"]]
