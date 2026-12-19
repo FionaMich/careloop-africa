@@ -213,13 +213,21 @@ def load_all(todo, ids, state, workers=WORKERS):
             counts[result] = counts.get(result, 0) + 1
             if i % 100 == 0:
                 print(f"{i} new {counts}", flush=True)
-                with lock:
-                    json.dump(state, open(STATE, "w"))
+                save(state)
     finally:
-        pool.shutdown(cancel_futures=True)
-        with lock:
-            json.dump(state, open(STATE, "w"))
+        try:
+            pool.shutdown(cancel_futures=True)
+        finally:  # a stop delivered while the pool winds down must not skip the save
+            save(state)
     return counts
+
+
+def save(state):
+    """Writes the state file whole or not at all, so a stop in the middle of a write cannot leave half a file."""
+    with lock:
+        with open(STATE + ".tmp", "w") as f:
+            json.dump(state, f)
+        os.replace(STATE + ".tmp", STATE)
 
 
 def main():
