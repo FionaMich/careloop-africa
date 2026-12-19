@@ -75,5 +75,87 @@ class IdempotentPatientTests(unittest.TestCase):
             self.create("99999X1")
 
 
+class WholeNumberReadingTests(unittest.TestCase):
+    def test_a_decimal_glucose_is_sent_as_a_whole_number_because_ciel_887_refuses_decimals(self):
+        when = (synthea_load.NOW - synthea_load.timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with tempfile.TemporaryDirectory() as d:
+            open(os.path.join(d, "patients.csv"), "w").write(ROW)
+            open(os.path.join(d, "observations.csv"), "w").write(
+                f"{when},a2e1c85f-e237-3d79-0c1e-57c35bbc1e57,enc-1,laboratory,2339-0,Glucose,190.8,mg/dL,numeric\n"
+                f"{when},a2e1c85f-e237-3d79-0c1e-57c35bbc1e57,enc-1,vital-signs,8480-6,Systolic,117.4,mm[Hg],numeric\n")
+            open(os.path.join(d, "conditions.csv"), "w").write("")
+            synthea_load.SOURCE, old = d, synthea_load.SOURCE
+            try:
+                people = synthea_load.read_population({887: "glucose-uuid", 5085: "systolic-uuid"})
+            finally:
+                synthea_load.SOURCE = old
+        values = list(people[0]["visits"].values())[0]
+        self.assertEqual({"glucose-uuid": 191, "systolic-uuid": 117}, values)
+        self.assertTrue(all(isinstance(v, int) for v in values.values()))
+
+
+class RefusedEncounter(SavedButRefused):
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        if "identifiersource" in self.path:
+            self.reply(201, {"identifier": "10005R7"})
+        elif self.path.endswith("/patient"):
+            self.reply(201, {"uuid": "uuid-new"})
+        else:
+            self.reply(400, {"error": {"message": "Invalid Submission"}})
+
+    def do_PUT(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self.send_response(204)
+        self.end_headers()
+
+
+class EncounterFailureTests(unittest.TestCase):
+    def test_a_refused_encounter_is_reported_and_the_patient_is_kept_so_a_rerun_repairs_instead_of_duplicating(self):
+        server = HTTPServer(("127.0.0.1", 0), RefusedEncounter)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        saved = synthea_load.OPENMRS, synthea_load.MESSAGING, synthea_load.COMMUNITY
+        synthea_load.OPENMRS, synthea_load.MESSAGING, synthea_load.COMMUNITY = base + "/openmrs", base, base
+        try:
+            pat = {"id": "sid-1", "gender": "F", "birthDate": "1970-01-01", "hiv": False, "visits": {synthea_load.datetime(2026, 4, 26, 11, 35): {"glucose-uuid": 191}}}
+            ids = {"id_source": "src", "id_type": "t", "location": "l", "vitals": "v", "return_visit": None}
+            state = {}
+            result = synthea_load.load(pat, 1, ids, state)
+        finally:
+            synthea_load.OPENMRS, synthea_load.MESSAGING, synthea_load.COMMUNITY = saved
+            server.shutdown()
+        self.assertEqual("encounter 400", result)
+        self.assertEqual({"sid-1": "uuid-new"}, state)
+
+
+class HalfLoaded(RefusedEncounter):
+    posted = []
+
+    def do_GET(self):
+        self.reply(200, {"results": [{"encounterDatetime": "2026-04-26T11:35:00.000+0000"}]})
+
+    def do_POST(self):
+        HalfLoaded.posted.append(json.loads(self.rfile.read(int(self.headers["Content-Length"])))["encounterDatetime"])
+        self.reply(201, {"uuid": "enc"})
+
+
+class RepairTests(unittest.TestCase):
+    def test_repair_posts_only_the_visits_openmrs_does_not_have(self):
+        server = HTTPServer(("127.0.0.1", 0), HalfLoaded)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        saved = synthea_load.OPENMRS
+        synthea_load.OPENMRS = f"http://127.0.0.1:{server.server_port}/openmrs"
+        try:
+            dt = synthea_load.datetime
+            pat = {"id": "sid-1", "hiv": False, "visits": {dt(2026, 4, 26, 11, 35): {"g": 191}, dt(2026, 9, 1, 9, 0): {"g": 150}}}
+            result = synthea_load.repair(pat, {"location": "l", "vitals": "v", "return_visit": None}, {"sid-1": "uuid-1"})
+        finally:
+            synthea_load.OPENMRS = saved
+            server.shutdown()
+        self.assertEqual("repaired", result)
+        self.assertEqual(["2026-09-01T09:00:00.000+0000"], HalfLoaded.posted)
+
+
 if __name__ == "__main__":
     unittest.main()

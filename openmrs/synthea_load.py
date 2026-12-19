@@ -126,7 +126,7 @@ def read_population(concepts):
             continue
         when = datetime.fromisoformat(r["DATE"].replace("Z", "+00:00")).replace(tzinfo=None)
         if when >= since:
-            person["visits"].setdefault(when, {})[ciel] = round(float(r["VALUE"]), 1)
+            person["visits"].setdefault(when, {})[ciel] = round(float(r["VALUE"]))  # CIEL 887 refuses decimals (issue #12)
     for r in table("conditions.csv"):
         if r["CODE"] in HIV and r["PATIENT"] in people:
             people[r["PATIENT"]]["hiv"] = True
@@ -149,22 +149,48 @@ def load(pat, index, ids, state):
         ref = create_patient(body)
     except RuntimeError as e:
         return str(e)
-    times = sorted(visits)
-    for when in times:
-        obs = [{"concept": c, "value": v} for c, v in visits[when].items()]
-        if hiv and when == times[-1] and ids["return_visit"]:
-            obs.append({"concept": ids["return_visit"], "value": (when + timedelta(days=30)).date().isoformat()})
-        # shortcut: an encounter POST that timed out after OpenMRS saved it is sent again; with read-sync indexing a write
-        # takes well under the 60 s timeout. Look the encounter up by patient and time first if timeouts come back.
-        send("POST", f"{OPENMRS}/ws/rest/v1/encounter", {"patient": ref, "encounterType": ids["vitals"], "location": ids["location"],
-                                                       "encounterDatetime": when.strftime("%Y-%m-%dT%H:%M:%S.000+0000"), "obs": obs})
+    with lock:
+        state[pat["id"]] = ref  # kept from here on, so a rerun repairs this patient instead of creating a second one
+    refused = post_encounters(pat, ref, ids)
     adult = (NOW.date().year - int(p["birthdate"][:4])) >= 18
     if adult and index % 7:  # about one adult in seven has no phone on record, as in a real register
         send("PUT", f"{MESSAGING}/v1/consents/{ref}", {"phone": p["phone"], "language": p["lang"], "disclosureRecorded": True, "birthYear": int(p["birthdate"][:4])}, auth=False)
     send("PUT", f"{COMMUNITY}/v1/patients/{ref}/chp", {"chpRef": p["chp"]}, auth=False)
-    with lock:
-        state[pat["id"]] = ref
-    return "loaded"
+    return refused or "loaded"
+
+
+def stamp(when):
+    return when.strftime("%Y-%m-%dT%H:%M:%S.000+0000")
+
+
+def post_encounters(pat, ref, ids, already=frozenset()):
+    """One Vitals encounter per visit time not in `already`; None, or why OpenMRS refused a visit."""
+    times = sorted(pat["visits"])
+    for when in times:
+        if stamp(when) in already:
+            continue
+        obs = [{"concept": c, "value": v} for c, v in pat["visits"][when].items()]
+        if pat["hiv"] and when == times[-1] and ids["return_visit"]:
+            obs.append({"concept": ids["return_visit"], "value": (when + timedelta(days=30)).date().isoformat()})
+        # shortcut: an encounter POST that timed out after OpenMRS saved it is sent again; with read-sync indexing a write
+        # takes well under the 60 s timeout. Look the encounter up by patient and time first if timeouts come back.
+        status, _ = send("POST", f"{OPENMRS}/ws/rest/v1/encounter", {"patient": ref, "encounterType": ids["vitals"], "location": ids["location"],
+                                                                   "encounterDatetime": stamp(when), "obs": obs})
+        if status not in (200, 201):
+            return f"encounter {status}"
+    return None
+
+
+def repair(pat, ids, state):
+    """Posts the visits a loaded patient is missing: before issue #12 a refused encounter went unnoticed."""
+    ref = state[pat["id"]]
+    status, found = send("GET", f"{OPENMRS}/ws/rest/v1/encounter?patient={ref}&v=custom:(encounterDatetime)")
+    if status != 200:
+        return f"encounters {status}"
+    already = {e["encounterDatetime"] for e in found.get("results", [])}
+    if all(stamp(w) in already for w in pat["visits"]):
+        return "complete"
+    return post_encounters(pat, ref, ids, frozenset(already)) or "repaired"
 
 
 def numbered(files, state):
@@ -183,6 +209,14 @@ def main():
     files = read_population(ids["concepts"])[:LIMIT]
     print(f"{len(files)} living patients with readings in the last {DAYS} days", flush=True)
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
+    if os.environ.get("REPAIR"):
+        loaded = [p for p in files if p["id"] in state]
+        counts = {}
+        with ThreadPoolExecutor(WORKERS) as pool:
+            for i, result in enumerate(pool.map(lambda p: repair(p, ids, state), loaded), 1):
+                counts[result] = counts.get(result, 0) + 1
+                if i % 100 == 0 or i == len(loaded):
+                    print(f"repair {i}/{len(loaded)} {counts}", flush=True)
     counts = {"skipped": len(files) - len(numbered(files, state))}
     with ThreadPoolExecutor(WORKERS) as pool:
         for i, result in enumerate(pool.map(lambda a: load(a[1], a[0], ids, state), numbered(files, state)), 1):
