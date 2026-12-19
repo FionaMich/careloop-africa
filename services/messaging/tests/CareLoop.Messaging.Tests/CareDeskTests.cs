@@ -251,6 +251,41 @@ public sealed class CareDeskTests(IntegrationFixture fixture)
         Assert.Equal([ConsentStatus.Withdrawn, ConsentStatus.Withdrawn], statuses);
     }
 
+    [Fact, Trait("Category", "EdgeCase"), Trait("Category", "Regression")]
+    public async Task EC_MSG_025_on_a_shared_phone_a_reply_answers_the_last_loop_message_the_phone_received()
+    {
+        using var client = fixture.App.CreateClient();
+        var (first, phone) = await PatientAsync(client);
+        var second = $"desk-{Guid.NewGuid():N}";
+        Assert.True((await client.PutAsJsonAsync($"/v1/consents/{second}", new { phone, language = "en", disclosureRecorded = true }, Ct)).IsSuccessStatusCode);
+        Guid older = Guid.NewGuid(), newest = Guid.NewGuid();
+        await using (var scope = fixture.App.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MessagingDb>();
+            db.Messages.Add(new Message { PatientRef = second, LoopId = older, TemplateKey = "first-contact", Language = "en", Channel = "sms", Status = MessageStatus.Sent, CreatedAt = DateTimeOffset.UtcNow.AddHours(-2) });
+            db.Messages.Add(new Message { PatientRef = first, LoopId = newest, TemplateKey = "first-contact", Language = "en", Channel = "sms", Status = MessageStatus.Sent, CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-5) });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var session = $"s-{Guid.NewGuid():N}";
+        foreach (var text in new[] { "", "2", "2*1", "2*1*1" })
+        {
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/v1/ussd", new { sessionId = session, phoneNumber = phone, text }, Ct)).StatusCode);
+        }
+
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        PatientReplied? reply = null;
+        while (reply is null && DateTime.UtcNow < deadline)
+        {
+            reply = PatientRepliedProbe.Seen.FirstOrDefault(r => r.LoopId == older || r.LoopId == newest);
+            if (reply is null) await Task.Delay(100, Ct);
+        }
+
+        Assert.NotNull(reply);
+        Assert.True(reply.LoopId == newest && reply.PatientRef == first,
+            $"the day chosen went to loop {reply.LoopId} of {reply.PatientRef}, not to the loop of the last message this phone received (issue #16)");
+    }
+
     [Theory, Trait("Category", "EdgeCase")]
     [InlineData("/airtime-status")]
     [InlineData("/data-status")]
@@ -325,4 +360,11 @@ public sealed class CareDeskTests(IntegrationFixture fixture)
         await using var scope = fixture.App.Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<MessagingDb>().Messages.CountAsync(m => m.PatientRef == patientRef && m.TemplateKey == template && m.Status == MessageStatus.Sent, Ct);
     }
+}
+
+public static class PatientRepliedProbe
+{
+    public static readonly System.Collections.Concurrent.ConcurrentQueue<PatientReplied> Seen = new();
+
+    public static void Handle(PatientReplied message) => Seen.Enqueue(message);
 }
