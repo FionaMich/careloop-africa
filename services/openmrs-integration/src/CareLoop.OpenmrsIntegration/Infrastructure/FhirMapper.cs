@@ -13,6 +13,8 @@ public static partial class FhirMapper
     public const string Glucose = "2339-0";
     public const string ViralLoad = "25836-8";
     public const string ReturnVisit = "return-visit";
+    /// <summary>SNOMED CT "Patient referral", FHIR's ServiceRequest category for a referral.</summary>
+    public const string PatientReferral = "3457005";
 
     // CIEL concept ids OpenMRS uses when no LOINC mapping is attached: systolic, diastolic, glucose (mg/dL), viral load, return visit date.
     private static readonly Dictionary<string, string> Ciel = new() { ["5085"] = Systolic, ["5086"] = Diastolic, ["887"] = Glucose, ["856"] = ViralLoad, ["5096"] = ReturnVisit, ["1271"] = "1271", ["165300"] = ReturnVisit };
@@ -87,6 +89,8 @@ public static partial class FhirMapper
     {
         var patient = Ref(s.Subject);
         if (patient.Length == 0 || s.Status is RequestStatus.Revoked or RequestStatus.EnteredInError or RequestStatus.Completed) return null;
+        // OpenMRS's FHIR2 builds every ServiceRequest from a lab or test order and sets no category (issue #18).
+        if (!s.Category.Any(c => c.Coding.Any(k => k.Code == PatientReferral))) return null;
         var at = When(s.AuthoredOnElement) ?? s.Meta?.LastUpdated ?? DateTimeOffset.UtcNow;
         return new ReferralRecorded(patient, s.Id!, CodeOf(s.Code) ?? s.Code?.Text ?? "referral", at);
     }

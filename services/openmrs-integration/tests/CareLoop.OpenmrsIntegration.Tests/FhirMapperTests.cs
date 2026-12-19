@@ -57,7 +57,7 @@ public sealed class FhirMapperTests
     public void A_service_request_in_the_patient_referral_category_is_a_referral()
     {
         var request = LabOrder();
-        request.Category.Add(new CodeableConcept("http://snomed.info/sct", "3457005"));
+        request.Category.Add(new CodeableConcept("http://snomed.info/sct", FhirMapper.PatientReferral));
 
         var referral = Assert.IsType<ReferralRecorded>(FhirMapper.Map(request));
         Assert.Equal("1d14ac67-a482-413b-bb6f-5e3304a06262", referral.ReferralRef);
