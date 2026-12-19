@@ -177,6 +177,10 @@ public static class WorklistPage
         _ => "Closed with evidence",
     };
 
+    public static string Stamp(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone) => $"{at.ToOffset(zone.GetUtcOffset(at)):d MMM HH:mm}";
+
+    public static string Deadline(DateTimeOffset due, DateTimeOffset now, TimeZoneInfo zone) => $"{due.ToOffset(zone.GetUtcOffset(due)):ddd HH:mm}";
+
     public static string Why(Loop l) => l.Type switch
     {
         LoopType.RedFlagBp => $"Severe reading {l.TriggerValue}; needs same-day review",
