@@ -14,6 +14,10 @@ public sealed class Sender(MessagingDb db, MarketPack pack, TimeProvider clock, 
 {
     public const string Channel = "sms";
 
+    // Template keys and a country code only: the text, the phone and the patient never become a label.
+    private static readonly System.Diagnostics.Metrics.Counter<long> Outcomes =
+        new System.Diagnostics.Metrics.Meter("CareLoop.Messaging").CreateCounter<long>("careloop.messages", "{message}", "Patient messages sent or refused by the deny list or consent");
+
     /// <param name="staffText">A desk reply typed by a person instead of a template; it meets the same consent rules and the same deny list.</param>
     public async Task<ContactAttempted> SendAsync(Guid? loopId, string patientRef, string templateKey, IReadOnlyDictionary<string, string> args, CancellationToken ct, string? staffText = null)
     {
@@ -59,6 +63,7 @@ public sealed class Sender(MessagingDb db, MarketPack pack, TimeProvider clock, 
         {
             message.Status = MessageStatus.Refused;
             message.RefusedBecause = refusal;
+            Outcomes.Add(1, new("outcome", "refused"), new("template", templateKey), new("market", pack.Code));
             logger.LogInformation("Message {MessageId} for loop {LoopId} refused: {Reason}", message.Id, loopId, refusal);
             return new ContactAttempted(loopId ?? Guid.Empty, patientRef, refusal, Channel);
         }
@@ -72,6 +77,7 @@ public sealed class Sender(MessagingDb db, MarketPack pack, TimeProvider clock, 
     {
         message.Status = MessageStatus.Sent;
         message.Attempts++;
+        Outcomes.Add(1, new("outcome", "sent"), new("template", message.TemplateKey), new("market", pack.Code));
         db.Gateway.Add(new GatewayOutbox { MessageId = message.Id, PhoneHash = phoneHash, Text = text, SentAt = now });
     }
 

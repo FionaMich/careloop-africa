@@ -87,6 +87,7 @@ public sealed class Loop
             Version = 1,
         };
         loop.steps.Add(new LoopStep(now, patientRef is null ? "Opened, waiting for the patient to be registered" : "Opened", "rules"));
+        LoopMetrics.RecordOpened(loop);
         return loop;
     }
 
@@ -104,7 +105,12 @@ public sealed class Loop
     public void MarkContacted(string channel, DateTimeOffset now)
     {
         RequireOpen();
-        if (Status == LoopStatus.Open) Status = LoopStatus.Contacted;
+        if (Status == LoopStatus.Open)
+        {
+            Status = LoopStatus.Contacted;
+            LoopMetrics.RecordFirstContact(this, now);
+        }
+
         Bump(now, $"Contact sent by {channel}", "messaging");
     }
 
@@ -138,6 +144,7 @@ public sealed class Loop
         OwnerRole = to;
         Status = LoopStatus.Escalated;
         EscalateAt = now + nextWindow;
+        LoopMetrics.RecordEscalated(this, to);
         Bump(now, $"Escalated from {from} to {to}: {why}", "timer");
     }
 
@@ -166,6 +173,7 @@ public sealed class Loop
         CloseReason = reason;
         EvidenceRef = evidenceRef;
         ClosedAt = now;
+        LoopMetrics.RecordClosed(this, reason);
         Bump(now, $"Closed: {reason}" + (evidenceRef is null ? "" : $" (evidence {evidenceRef})"), by);
     }
 

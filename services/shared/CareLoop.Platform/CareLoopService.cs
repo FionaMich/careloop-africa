@@ -240,7 +240,7 @@ public static class CareLoopService
             })
             .WithMetrics(m =>
             {
-                m.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation().AddRuntimeInstrumentation().AddMeter("Wolverine");
+                m.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation().AddRuntimeInstrumentation().AddMeter("Wolverine", "CareLoop.*");
                 if (otlp)
                 {
                     m.AddOtlpExporter();
