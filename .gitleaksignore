@@ -1,0 +1,2 @@
+# OpenMRS reference application's published demo login in a readiness check, removed in the next commit; history is not rewritten
+2600b82196f660f025aa21b0ec0d0c789a12e888:.github/workflows/e2e.yml:curl-auth-user:44

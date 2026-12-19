@@ -45,3 +45,6 @@ apps/mobile/dist/
 
 # built OpenMRS 3 module; CI keeps it as an artifact and register-module.py mounts a local build
 apps/o3-open-loops/dist/
+
+# Synthea output and the loader state: generated, large, synthetic
+openmrs/synthea/

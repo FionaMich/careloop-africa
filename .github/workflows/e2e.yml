@@ -41,7 +41,7 @@ jobs:
       - name: wait for the gateway and OpenMRS
         run: |
           for i in $(seq 1 120); do
-            curl -fsS localhost:8080/health/ready >/dev/null 2>&1 && curl -fsS -u admin:Admin123 localhost:8090/openmrs/ws/rest/v1/session | grep -q '"authenticated":true' && break
+            curl -fsS localhost:8080/health/ready >/dev/null 2>&1 && curl -fsS localhost:8090/openmrs/ws/rest/v1/session | grep -q '"authenticated"' && break
             sleep 10
           done
           curl -fsS localhost:8080/health/ready

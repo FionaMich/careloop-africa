@@ -48,14 +48,14 @@ groups:
   - name: messaging-safety
     rules:
       - alert: DeadLetters
-        expr: sum by (queue) (rabbitmq_detailed_queue_messages{queue=~".*dead.*|.*error.*"}) > 0
+        expr: sum by (queue) (rabbitmq_queue_messages{queue=~".*dead.*|.*error.*"}) > 0
         for: 10m
         labels: { severity: page }
         annotations:
           summary: "Messages are waiting in dead-letter queue {{ $labels.queue }}"
           runbook: README.md#runbook-dead-letters
       - alert: InboxWithoutConsumer
-        expr: sum by (queue) (rabbitmq_detailed_queue_consumers{queue=~".*inbox.*"}) == 0
+        expr: sum by (queue) (rabbitmq_queue_consumers{queue=~".*inbox.*"}) == 0
         for: 5m
         labels: { severity: page }
         annotations:

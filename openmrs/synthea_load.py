@@ -1,0 +1,138 @@
+"""Load a Synthea population into the local OpenMRS 3, so the worklist, the messages and the dashboards run on
+thousands of patients whose clinical timelines come from a real generator, not from a hand-written list.
+
+Synthea (https://github.com/synthetichealth/synthea) simulates whole lives with published disease models: blood
+pressure rises with age and treatment, diabetes is diagnosed from glucose, HIV care produces viral loads. Its people
+are Americans, so this loader keeps every date and value Synthea generated and replaces only the name, the town and
+the phone with ones from the market (MARKET=ke|za|ng). Every record stays synthetic; nothing here is a real person.
+
+What crosses into OpenMRS, per patient: sex, birth date, a local name and town, and, from the last DAYS days, the
+observations the loop rules read (LOINC to CIEL below). HIV care patients get a return-visit date 30 days after their
+last visit, the Kenyan refill interval (R-05): when that date has passed, the missed-visit rule opens a loop.
+
+Reads Synthea's CSV export (patients, observations, conditions), which is a fraction of the size of its FHIR export.
+Idempotent: a state file maps each Synthea id to its OpenMRS uuid, so a second run adds only what is new.
+Standard library only, like seed.py. Usage: make seed-synthea MARKET=ke POPULATION=2000
+"""
+import csv, hashlib, json, os, sys, threading
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+
+import seed
+from seed import COMMUNITY, INTEGRATION, MESSAGING, NOW, OPENMRS, call, concept, first, new_identifier
+
+SOURCE = os.environ.get("SYNTHEA_DIR", "synthea/csv")
+MARKET = os.environ.get("MARKET", "ke")
+DAYS = int(os.environ.get("DAYS", "365"))
+LIMIT = int(os.environ.get("LIMIT", "0")) or None
+WORKERS = int(os.environ.get("WORKERS", "4"))
+STATE = os.environ.get("STATE_FILE", f"synthea/state-{MARKET}.json")
+
+# LOINC code from Synthea -> CIEL concept the loop rules read. Glucose stays in mg/dL, as CIEL 887 is.
+LOINC_TO_CIEL = {"8480-6": 5085, "8462-4": 5086, "2339-0": 887, "2345-7": 887, "20447-9": 856, "25836-8": 856}
+HIV = {"86406008", "165816005", "62479008"}  # SNOMED: HIV infection, HIV positive, AIDS
+
+NAMES = {
+    "ke": dict(F="Wanjiru Akinyi Achieng Njeri Wambui Atieno Chebet Nyambura Moraa Kerubo Mwende Nafula Wairimu Adhiambo Jepkosgei Kawira Makena Nekesa Auma Waceke",
+               M="Kamau Otieno Mutua Kiprop Odhiambo Njoroge Kipchoge Ochieng Mwangi Wafula Kibet Onyango Kariuki Barasa Omondi Cheruiyot Maina Juma Kiptoo Gitau",
+               family="Kamau Otieno Mwangi Ochieng Wanjiku Kiprotich Odhiambo Njoroge Mutua Wafula Chebet Onyango Kariuki Barasa Omondi Cheruiyot Maina Akinyi Nyaga Korir Owino Macharia Rotich Muthoni",
+               towns="Nairobi Kisumu Nyeri Mombasa Nakuru Eldoret Kakamega Machakos Kisii Thika Meru Homa-Bay Embu Bungoma", country="Kenya", phone="+2547001", langs="sw sw sw en en"),
+    "za": dict(F="Thandiwe Nomsa Lerato Zanele Nokuthula Palesa Ayanda Busisiwe Naledi Sibongile Lindiwe Refilwe Nandi Mpho Precious Andiswa Dineo Karabo Thembeka Zodwa",
+               M="Sipho Thabo Mandla Bongani Kagiso Sibusiso Themba Lwazi Tshepo Musa Lethabo Neo Siyabonga Vusi Johan Katlego Xolani Andile Mthunzi Pieter",
+               family="Dlamini Nkosi Ndlovu Khumalo Mokoena Mahlangu Zulu Mthembu Botha Sithole Mabaso Ngcobo Molefe Radebe Mkhize Shabalala Naidoo Van-der-Merwe Mbatha Cele",
+               towns="Soweto Durban Pietermaritzburg Polokwane Mthatha Bloemfontein Gqeberha Tembisa Umlazi Rustenburg Mbombela Khayelitsha", country="South Africa", phone="+277001", langs="zu zu en xh af st"),
+    "ng": dict(F="Funmilayo Ngozi Aisha Chiamaka Folake Hauwa Adaeze Yetunde Zainab Ifeoma Bisi Amina Nkechi Titilayo Halima Chinwe Omolara Fatima Uche Kemi",
+               M="Chinedu Emeka Musa Oluwaseun Ibrahim Tunde Obinna Abubakar Segun Ikenna Yusuf Babatunde Chukwuma Sani Femi Nnamdi Kayode Aliyu Uchenna Gbenga",
+               family="Adeyemi Okafor Bello Okonkwo Ogunleye Abdullahi Eze Balogun Nwosu Mohammed Adebayo Chukwu Usman Afolabi Obi Suleiman Olawale Nwachukwu Garba Akinwale",
+               towns="Ibadan Lagos Kano Enugu Abuja Kaduna Port-Harcourt Abeokuta Jos Onitsha Ilorin Owerri Sokoto Benin-City", country="Nigeria", phone="+2347001", langs="en en yo ha ig pcm"),
+}
+
+lock = threading.Lock()
+
+
+def pick(seq, key):
+    """A deterministic choice: the same Synthea patient always gets the same name, town and language."""
+    items = seq.split()
+    return items[int(hashlib.sha256(key.encode()).hexdigest(), 16) % len(items)]
+
+
+def local_person(pat, index):
+    n, sid = NAMES[MARKET], pat["id"]
+    sex = pat["gender"]
+    town = pick(n["towns"], sid + "town")
+    return dict(given=pick(n[sex], sid + "given"), family=pick(n["family"], sid + "family"), gender=sex, birthdate=pat["birthDate"],
+                city=town, country=n["country"], phone=f"{n['phone']}{index:05d}", lang=pick(n["langs"], sid + "lang"),
+                chp=f"chp-{town.lower()}-{int(hashlib.sha256(sid.encode()).hexdigest(), 16) % 3 + 1:02d}")
+
+
+def read_population(concepts):
+    """Patients alive today, each with their observations from the last DAYS days grouped by visit time, and HIV status."""
+    since = (NOW - timedelta(days=DAYS)).replace(tzinfo=None)
+    people = {r["Id"]: {"id": r["Id"], "gender": r["GENDER"], "birthDate": r["BIRTHDATE"], "visits": {}, "hiv": False}
+              for r in csv.DictReader(open(os.path.join(SOURCE, "patients.csv"))) if not r["DEATHDATE"]}
+    for r in csv.DictReader(open(os.path.join(SOURCE, "observations.csv"))):
+        ciel = concepts.get(LOINC_TO_CIEL.get(r["CODE"]))
+        person = people.get(r["PATIENT"])
+        if not ciel or person is None or r["TYPE"] != "numeric":
+            continue
+        when = datetime.fromisoformat(r["DATE"].replace("Z", "+00:00")).replace(tzinfo=None)
+        if when >= since:
+            person["visits"].setdefault(when, {})[ciel] = round(float(r["VALUE"]), 1)
+    for r in csv.DictReader(open(os.path.join(SOURCE, "conditions.csv"))):
+        if r["CODE"] in HIV and r["PATIENT"] in people:
+            people[r["PATIENT"]]["hiv"] = True
+    return [p for _, p in sorted(people.items()) if p["visits"]]
+
+
+def load(pat, index, ids, state):
+    visits, hiv = pat["visits"], pat["hiv"]
+    if pat["id"] in state:
+        return "skipped"
+    p = local_person(pat, index)
+    body = {"person": {"names": [{"givenName": p["given"], "familyName": p["family"]}], "gender": p["gender"], "birthdate": p["birthdate"],
+                       "addresses": [{"cityVillage": p["city"], "country": p["country"]}]},
+            "identifiers": [{"identifier": new_identifier(), "identifierType": ids["id_type"], "location": ids["location"], "preferred": True}]}
+    status, created = call("POST", f"{OPENMRS}/ws/rest/v1/patient", body)
+    if status not in (200, 201):
+        return f"patient {status}"
+    ref = created["uuid"]
+    times = sorted(visits)
+    for when in times:
+        obs = [{"concept": c, "value": v} for c, v in visits[when].items()]
+        if hiv and when == times[-1] and ids["return_visit"]:
+            obs.append({"concept": ids["return_visit"], "value": (when + timedelta(days=30)).date().isoformat()})
+        call("POST", f"{OPENMRS}/ws/rest/v1/encounter", {"patient": ref, "encounterType": ids["vitals"], "location": ids["location"],
+                                                       "encounterDatetime": when.strftime("%Y-%m-%dT%H:%M:%S.000+0000"), "obs": obs})
+    adult = (NOW.date().year - int(p["birthdate"][:4])) >= 18
+    if adult and index % 7:  # about one adult in seven has no phone on record, as in a real register
+        call("PUT", f"{MESSAGING}/v1/consents/{ref}", {"phone": p["phone"], "language": p["lang"], "disclosureRecorded": True, "birthYear": int(p["birthdate"][:4])}, auth=False)
+    call("PUT", f"{COMMUNITY}/v1/patients/{ref}/chp", {"chpRef": p["chp"]}, auth=False)
+    with lock:
+        state[pat["id"]] = ref
+    return "loaded"
+
+
+def main():
+    seed.wait_for_openmrs()
+    if not os.path.exists(os.path.join(SOURCE, "patients.csv")):
+        sys.exit(f"no Synthea CSV export in {SOURCE}")
+    ids = dict(location=first("location", q="Outpatient Clinic")["uuid"], vitals=first("encountertype", q="Vitals")["uuid"],
+               id_type=first("patientidentifiertype", q="OpenMRS ID")["uuid"], return_visit=concept(5096),
+               concepts={c: concept(c) for c in set(LOINC_TO_CIEL.values())})
+    files = read_population(ids["concepts"])[:LIMIT]
+    print(f"{len(files)} living patients with readings in the last {DAYS} days", flush=True)
+    state = json.load(open(STATE)) if os.path.exists(STATE) else {}
+    counts = {}
+    with ThreadPoolExecutor(WORKERS) as pool:
+        for i, result in enumerate(pool.map(lambda a: load(a[1], a[0], ids, state), enumerate(files, 1)), 1):
+            counts[result] = counts.get(result, 0) + 1
+            if i % 100 == 0 or i == len(files):
+                print(f"{i}/{len(files)} {counts}", flush=True)
+                with lock:
+                    json.dump(state, open(STATE, "w"))
+    status, body = call("POST", f"{INTEGRATION}/v1/poll", {}, auth=False)
+    print("poll:", status, body)
+
+
+if __name__ == "__main__":
+    main()

@@ -6,7 +6,7 @@ COMPOSE := docker compose
 MARKET ?= ke
 SLN := CareLoopAfrica.slnx
 
-.PHONY: help up up-from-registry down build new-service seed test test-edge test-e2e test-web test-regression test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile test-o3 video eval-live eval-discretion ai-usage
+.PHONY: help up up-from-registry down build new-service seed test test-edge test-e2e test-web test-regression seed-synthea test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile test-o3 video eval-live eval-discretion ai-usage
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -33,6 +33,13 @@ new-service: ## Generate a service from the template: make new-service NAME=keba
 
 seed: ## Deterministic synthetic personas and canary records into OpenMRS, consents and a community worker (stack must be up)
 	MARKET=$(MARKET) $(COMPOSE) run --rm seed
+
+SYNTHEA_JAR ?= $(HOME)/.cache/synthea/synthea-with-dependencies.jar
+POPULATION ?= 10000
+seed-synthea: ## Synthea people with high blood pressure or type 2 diabetes (POPULATION=10000), local names, loaded into OpenMRS; niced so the laptop stays usable. Stack must be up
+	@test -f $(SYNTHEA_JAR) || { echo "download https://github.com/synthetichealth/synthea/releases/download/master-branch-latest/synthea-with-dependencies.jar to $(SYNTHEA_JAR)"; exit 1; }
+	SYNTHEA_JAR=$(SYNTHEA_JAR) ./scripts/synthea-population.sh $(MARKET) $(POPULATION)
+	cd openmrs && SYNTHEA_DIR=synthea/$(MARKET)/csv MARKET=$(MARKET) WORKERS=2 nice -n 10 python3 synthea_load.py
 
 test: ## Unit and integration tests for the current MARKET (Testcontainers starts real Postgres and RabbitMQ)
 	MARKET=$(MARKET) $(DOTNET) test --solution $(SLN) --report-xunit-trx --results-directory artifacts/tests
