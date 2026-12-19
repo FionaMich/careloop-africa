@@ -12,6 +12,8 @@ namespace CareLoop.OpenmrsIntegration.Infrastructure;
 
 public sealed record PollReport(int Read, int Published, IReadOnlyDictionary<string, string?> Errors, bool More);
 
+public sealed record ReplayReport(int Read, int Published, int Unchanged, IReadOnlyList<string> Missing);
+
 /// <summary>
 /// One pass: for each resource type, read what changed since the cursor, read each candidate back by id, turn new
 /// versions into events, and advance the cursor only when the type succeeded. Events and cursor commit together.
@@ -79,6 +81,53 @@ public sealed class PollPass(OpenmrsClient client, IDbContextOutbox<OpenmrsInteg
         return new PollReport(read, published, errors, more);
     }
 
+    /// <summary>Issue #24: read observations again from OpenMRS and publish what today's mapper makes of them. A stored row
+    /// that already matches today's mapping publishes nothing, so a second replay changes nothing.</summary>
+    public async Task<ReplayReport> ReplayObservationsAsync(IReadOnlyCollection<string> ids, CancellationToken ct)
+    {
+        int read = 0, published = 0, unchanged = 0;
+        var missing = new List<string>();
+        foreach (var id in ids.Distinct())
+        {
+            if (await client.ReadAsync<Observation>(id, ct) is not { } o)
+            {
+                missing.Add(id);
+                continue;
+            }
+
+            read++;
+            foreach (var e in FhirMapper.Map(o))
+            {
+                if (e is ObservationRecorded r && !await RememberAsync(r, ct))
+                {
+                    unchanged++;
+                    continue;
+                }
+
+                await outbox.PublishAsync(e);
+                published++;
+            }
+        }
+
+        await outbox.SaveChangesAndFlushMessagesAsync(ct);
+        return new ReplayReport(read, published, unchanged, missing);
+    }
+
+    /// <summary>Keeps the summary row in step with today's mapping; false when it already matched.</summary>
+    private async Task<bool> RememberAsync(ObservationRecorded obs, CancellationToken ct)
+    {
+        var row = await Db.Observations.FindAsync([obs.ObservationRef], ct);
+        if (row is null)
+        {
+            Db.Observations.Add(new ObservationSummary { ObservationRef = obs.ObservationRef, PatientRef = obs.PatientRef, Code = obs.Code, Value = obs.Value, Unit = obs.Unit, Systolic = obs.Systolic, Diastolic = obs.Diastolic, EffectiveAt = obs.EffectiveAt });
+            return true;
+        }
+
+        if (row.Code == obs.Code && row.Value == obs.Value && row.Unit == obs.Unit && row.Systolic == obs.Systolic && row.Diastolic == obs.Diastolic && row.EffectiveAt == obs.EffectiveAt) return false;
+        (row.Code, row.Value, row.Unit, row.Systolic, row.Diastolic, row.EffectiveAt) = (obs.Code, obs.Value, obs.Unit, obs.Systolic, obs.Diastolic, obs.EffectiveAt);
+        return true;
+    }
+
     private async Task<Resource?> ReadBackAsync(Resource listed, CancellationToken ct) => listed switch
     {
         Observation => await client.ReadAsync<Observation>(listed.Id!, ct),
@@ -98,8 +147,7 @@ public sealed class PollPass(OpenmrsClient client, IDbContextOutbox<OpenmrsInteg
                 foreach (var e in FhirMapper.Map(o))
                 {
                     events.Add(e);
-                    if (e is ObservationRecorded obs && await Db.Observations.FindAsync([obs.ObservationRef], ct) is null)
-                        Db.Observations.Add(new ObservationSummary { ObservationRef = obs.ObservationRef, PatientRef = obs.PatientRef, Code = obs.Code, Value = obs.Value, Unit = obs.Unit, Systolic = obs.Systolic, Diastolic = obs.Diastolic, EffectiveAt = obs.EffectiveAt });
+                    if (e is ObservationRecorded obs) await RememberAsync(obs, ct);
                 }
                 break;
             case Encounter enc when FhirMapper.Map(enc) is { } e:

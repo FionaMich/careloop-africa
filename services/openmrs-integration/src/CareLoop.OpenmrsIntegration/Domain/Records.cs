@@ -35,12 +35,12 @@ public sealed class ObservationSummary
 {
     public required string ObservationRef { get; init; }
     public required string PatientRef { get; init; }
-    public required string Code { get; init; }
-    public decimal? Value { get; init; }
-    public string? Unit { get; init; }
-    public int? Systolic { get; init; }
-    public int? Diastolic { get; init; }
-    public DateTimeOffset EffectiveAt { get; init; }
+    public required string Code { get; set; }
+    public decimal? Value { get; set; }
+    public string? Unit { get; set; }
+    public int? Systolic { get; set; }
+    public int? Diastolic { get; set; }
+    public DateTimeOffset EffectiveAt { get; set; }
 }
 
 public sealed class ReferralSummary

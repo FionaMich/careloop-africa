@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CareLoop.OpenmrsIntegration.Api;
 
+public sealed record ReplayRequest(IReadOnlyList<string>? Ids);
+
 public sealed record PatientSummaryView(string PatientRef, string? Sex, string? AgeBand, bool Deceased, bool HasCommunityRef, DateTimeOffset? LastEncounterAt);
 
 public static class OpenmrsIntegrationApi
@@ -11,6 +13,9 @@ public static class OpenmrsIntegrationApi
     public static RouteGroupBuilder MapOpenmrsIntegrationApi(this RouteGroupBuilder v1)
     {
         v1.MapPost("/poll", async (PollPass pass, CancellationToken ct) => Results.Ok(await pass.RunAsync(ct)));
+        // One batch of at most 200 ids, so a request commits in reasonable time on a slow OpenMRS (issue #24).
+        v1.MapPost("/observations/replay", async (ReplayRequest request, PollPass pass, CancellationToken ct) =>
+            request.Ids is { Count: > 0 and <= 200 } ids ? Results.Ok(await pass.ReplayObservationsAsync(ids, ct)) : Results.BadRequest("Send between 1 and 200 observation ids"));
         v1.MapGet("/status", async (OpenmrsIntegrationDb db, CancellationToken ct) => Results.Ok(await db.Cursors.AsNoTracking().ToListAsync(ct)));
         v1.MapGet("/patients/{patientRef}/summary", async (string patientRef, OpenmrsIntegrationDb db, TimeProvider clock, CancellationToken ct) =>
             await db.Patients.AsNoTracking().SingleOrDefaultAsync(p => p.PatientRef == patientRef, ct) is { } p ? Results.Ok(View(p, clock.GetUtcNow().Year)) : Results.NotFound());
