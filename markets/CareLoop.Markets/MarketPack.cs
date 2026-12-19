@@ -178,7 +178,8 @@ public sealed record VoiceSettings(IReadOnlyDictionary<string, string> Greeting,
 
 public sealed record RewardRules(string Currency, decimal Airtime, decimal AirtimeMin, decimal AirtimeMax, decimal AirtimeDailyCap, int DataMb, string DataValidity);
 
-public sealed record LoopTimer(int FirstContactHours, int EscalateDays, int CloseDays, string FirstOwner, string EscalateTo, string Source);
+/// <summary>ActionableDays: how old a reading may be when first read and still open a loop; null for types whose clock starts at a missed date (issue #23).</summary>
+public sealed record LoopTimer(int FirstContactHours, int EscalateDays, int CloseDays, string FirstOwner, string EscalateTo, string Source, int? ActionableDays = null);
 
 public sealed record Thresholds(BloodPressure BloodPressure, Glucose Glucose, ViralLoad ViralLoad);
 

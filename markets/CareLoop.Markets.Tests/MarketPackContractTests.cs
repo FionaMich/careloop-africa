@@ -111,6 +111,27 @@ public sealed class MarketPackContractTests
 
     public static readonly string[] LoopTypes = ["abnormal-bp", "red-flag-bp", "abnormal-glucose", "red-flag-glucose", "high-viral-load", "missed-visit", "missed-refill", "referral", "data-error"];
 
+    public static readonly string[] ReadingTypes = ["abnormal-bp", "red-flag-bp", "abnormal-glucose", "red-flag-glucose", "high-viral-load", "data-error"];
+
+    [Theory]
+    [MemberData(nameof(EveryPack))]
+    [Trait("Category", "Regression")]
+    public void Every_reading_timer_has_an_actionable_window_and_the_missed_date_timers_have_none(string code)
+    {
+        var pack = Pack(code);
+        foreach (var type in ReadingTypes)
+        {
+            Assert.True(pack.Timers[type].ActionableDays > 0, $"{code}/{type} has no actionableDays, so a year-old reading would open a loop (issue #23)");
+        }
+
+        foreach (var type in LoopTypes.Except(ReadingTypes))
+        {
+            Assert.Null(pack.Timers[type].ActionableDays);
+        }
+
+        Assert.True(pack.Timers["red-flag-bp"].ActionableDays < pack.Timers["abnormal-bp"].ActionableDays, "an emergency goes stale sooner than a raised reading");
+    }
+
     [Theory]
     [InlineData("ke", "0712 345 678", "+254712345678")]
     [InlineData("ke", "712345678", "+254712345678")]
