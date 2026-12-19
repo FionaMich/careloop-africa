@@ -71,7 +71,7 @@ builder.Services.AddRateLimiter(o =>
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
     {
         if (ctx.Request.Path.StartsWithSegments("/health")) return RateLimitPartition.GetNoLimiter("health");
-        var limit = ctx.RequestServices.GetRequiredService<IConfiguration>().GetValue("Gateway:RateLimit:PerMinute", 100);
+        var limit = ctx.RequestServices.GetRequiredService<IConfiguration>().GetValue("Gateway:RateLimit:PerMinute", 300);
         var client = ctx.User.FindFirst("azp")?.Value ?? ctx.User.FindFirst("appid")?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         return RateLimitPartition.GetFixedWindowLimiter(client, _ => new FixedWindowRateLimiterOptions
         {
