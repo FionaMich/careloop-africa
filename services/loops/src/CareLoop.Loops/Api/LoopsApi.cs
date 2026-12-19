@@ -17,6 +17,10 @@ public sealed record WorklistRow(string PatientRef, int Severity, DateTimeOffset
 
 public sealed record CloseRequest(CloseReason Reason, string? EvidenceRef, string By);
 
+public sealed record ReconcileRequest(string By, bool Apply = false);
+
+public sealed record ReconcileResult(bool Applied, IReadOnlyDictionary<string, int> OutsideWindow, IReadOnlyDictionary<string, int> Duplicate, IReadOnlyList<Guid> LoopIds);
+
 public sealed record RuleView(string Key, decimal Value, string Source, DateTimeOffset? UpdatedAt);
 
 public sealed record SummaryView(Guid Id, string Status, string Model, IReadOnlyList<SummaryLine> Lines, int DroppedLines, DateTimeOffset CreatedAt, IReadOnlyList<SummaryPassage> Passages);
@@ -29,6 +33,7 @@ public static class LoopsApi
         v1.MapGet("/patients/{patientRef}/loops", PatientLoops);
         v1.MapGet("/loops/{id:guid}", GetLoop);
         v1.MapPost("/loops/{id:guid}/close", Close);
+        v1.MapPost("/loops/reconcile", Reconcile);
         v1.MapGet("/rules", Rules);
         v1.MapPut("/rules/{key}", PutRule);
         v1.MapPost("/clock/tick", Tick);
@@ -69,6 +74,20 @@ public static class LoopsApi
         await outbox.PublishAsync(new Contracts.LoopClosed(loop.Id, loop.PatientRef ?? "", loop.Type.ToString(), request.Reason.ToString(), request.EvidenceRef));
         await outbox.SaveChangesAndFlushMessagesAsync(ct);
         return Results.Ok(View(loop, pack));
+    }
+
+    /// <summary>Dry run unless apply is true; every closure goes through the outbox so community tasks and the app follow (issue #23).</summary>
+    private static async Task<IResult> Reconcile(ReconcileRequest request, IDbContextOutbox<LoopsDb> outbox, LoopCommands commands, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.By)) throw new DomainRuleViolation("by-required", "Say who is reconciling.");
+        var (outside, duplicate, ids, events) = await commands.ReconcileAsync(request.Apply, request.By, ct);
+        if (request.Apply)
+        {
+            foreach (var e in events) await outbox.PublishAsync(e);
+            await outbox.SaveChangesAndFlushMessagesAsync(ct);
+        }
+
+        return Results.Ok(new ReconcileResult(request.Apply, outside, duplicate, ids));
     }
 
     private static async Task<IResult> Rules(LoopsDb db, MarketPack pack, CancellationToken ct)

@@ -81,6 +81,10 @@ public sealed class LoopRules(IReadOnlyDictionary<string, decimal> values)
         return (Role(t.FirstOwner), Role(t.EscalateTo), TimeSpan.FromHours(t.FirstContactHours), TimeSpan.FromDays(t.EscalateDays), TimeSpan.FromDays(t.CloseDays));
     }
 
+    /// <summary>How old a reading may be on first read and still open a loop; null when the type has no window (issue #23).</summary>
+    public static TimeSpan? Window(MarketPack pack, LoopType type) =>
+        pack.Timers[Key(type)].ActionableDays is { } days ? TimeSpan.FromDays(days) : null;
+
     public static string Key(LoopType type) => type switch
     {
         LoopType.AbnormalBp => "abnormal-bp",

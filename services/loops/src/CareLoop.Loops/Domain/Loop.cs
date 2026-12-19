@@ -9,7 +9,8 @@ public enum LoopStatus { Pending, Open, Contacted, Scheduled, Escalated, Closed 
 
 public enum OwnerRole { Nurse, Clinician, Community }
 
-public enum CloseReason { Seen, Transferred, Died, DataErrorResolved, Declined, Duplicate }
+/// <summary>OutsideWindow: the reading was already too old to act on when it was first read (issue #23).</summary>
+public enum CloseReason { Seen, Transferred, Died, DataErrorResolved, Declined, Duplicate, OutsideWindow }
 
 /// <summary>1 is an emergency, 4 is routine. The worklist sorts by it, then by the next deadline.</summary>
 public static class Severity
@@ -93,6 +94,14 @@ public sealed class Loop
 
     /// <summary>Stale on catch-up: a reminder for a loop already past its close-by date would be noise, so it goes straight to a person (EC-OPS-01).</summary>
     public bool ContactWouldBeStale(DateTimeOffset now) => now > CloseByAt;
+
+    /// <summary>A further reading of the same type is a step on the open loop, not a new loop; the clock stays (issue #23). Idempotent per source.</summary>
+    public void JoinReading(string sourceRef, string triggerValue, DateTimeOffset recordedAt, DateTimeOffset now)
+    {
+        RequireOpen();
+        if (steps.Any(s => s.What.EndsWith($"({sourceRef})", StringComparison.Ordinal))) return;
+        Bump(now, $"Another reading: {triggerValue} on {recordedAt:yyyy-MM-dd} ({sourceRef})", "rules");
+    }
 
     public void MatchPatient(string patientRef, DateTimeOffset now)
     {

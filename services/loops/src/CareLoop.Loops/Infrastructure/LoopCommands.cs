@@ -35,6 +35,23 @@ public sealed class LoopCommands(LoopsDb db, MarketPack pack, TimeProvider clock
         }
 
         var now = clock.GetUtcNow();
+        var pending = await db.PendingClosures.FindAsync([sourceRef], ct);
+        if (pending is null && LoopRules.Window(pack, c.Type) is { } window)
+        {
+            // Too old to act on when first read: no loop, only a count, so a history import cannot flood the worklist (issue #23).
+            if (now - recordedAt > window)
+            {
+                LoopMetrics.RecordOutsideWindow(c.Type, pack.Code);
+                return (null, events);
+            }
+
+            if (patientRef is not null && await db.Loops.FirstOrDefaultAsync(l => l.PatientRef == patientRef && l.Type == c.Type && l.Status != LoopStatus.Closed && l.Status != LoopStatus.Pending, ct) is { } open)
+            {
+                open.JoinReading(sourceRef, c.TriggerValue, recordedAt, now);
+                return (null, events);
+            }
+        }
+
         if ((now - recordedAt).Duration() > TimeSpan.FromMinutes(5))
         {
             // The record's own time wins; the skew is logged so a wrong server clock is visible (EC-OPS-04).
@@ -45,7 +62,7 @@ public sealed class LoopCommands(LoopsDb db, MarketPack pack, TimeProvider clock
         var loop = Loop.Open(patientRef, communityRef, c.Type, c.ReasonCode, c.TriggerValue, sourceRef, first, recordedAt, contact, escalate, closeBy, pack.Code, now);
         db.Loops.Add(loop);
 
-        if (await db.PendingClosures.FindAsync([sourceRef], ct) is { } pending)
+        if (pending is not null)
         {
             loop.Close(pending.Reason, pending.EvidenceRef, now, "community");
             db.PendingClosures.Remove(pending);
@@ -99,6 +116,41 @@ public sealed class LoopCommands(LoopsDb db, MarketPack pack, TimeProvider clock
         }
 
         return events;
+    }
+
+    /// <summary>
+    /// Issue #23 for loops opened before the window existed: closes reading loops that were already too old when read
+    /// (age at the first step) and later duplicates of the same patient and type, keeping the earliest. Changes nothing
+    /// unless <paramref name="apply"/>; the caller saves and publishes the events through the outbox.
+    /// </summary>
+    public async Task<(Dictionary<string, int> OutsideWindow, Dictionary<string, int> Duplicate, List<Guid> LoopIds, List<object> Events)> ReconcileAsync(bool apply, string by, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var outside = new Dictionary<string, int>();
+        var duplicate = new Dictionary<string, int>();
+        var ids = new List<Guid>();
+        var events = new List<object>();
+        var open = (await db.Loops.Where(l => l.Status != LoopStatus.Closed && l.Status != LoopStatus.Pending && l.PatientRef != null).ToListAsync(ct))
+            .Where(l => LoopRules.Window(pack, l.Type) is not null).ToList();
+
+        void Close(Loop l, CloseReason reason, string? evidence, Dictionary<string, int> tally)
+        {
+            tally[LoopRules.Key(l.Type)] = tally.GetValueOrDefault(LoopRules.Key(l.Type)) + 1;
+            ids.Add(l.Id);
+            if (!apply) return;
+            l.Close(reason, evidence, now, by);
+            events.Add(new LoopClosed(l.Id, l.PatientRef!, l.Type.ToString(), reason.ToString(), evidence));
+        }
+
+        var stale = open.Where(l => l.Steps[0].At - l.OpenedAt > LoopRules.Window(pack, l.Type)!.Value).ToList();
+        stale.ForEach(l => Close(l, CloseReason.OutsideWindow, null, outside));
+        foreach (var group in open.Except(stale).GroupBy(l => (l.PatientRef, l.Type)).Where(g => g.Count() > 1))
+        {
+            var kept = group.OrderBy(l => l.OpenedAt).ThenBy(l => l.Id).First();
+            foreach (var l in group.Where(l => l != kept)) Close(l, CloseReason.Duplicate, $"loop:{kept.Id}", duplicate);
+        }
+
+        return (outside, duplicate, ids, events);
     }
 
     public async Task<Loop> RequireAsync(Guid id, CancellationToken ct) =>

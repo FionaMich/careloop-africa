@@ -36,6 +36,7 @@
   "communityWorkerTitle": "Community health promoter (CHP)",
   "timers": {
     "abnormal-bp": {
+      "actionableDays": 90,
       "firstContactHours": 24,
       "escalateDays": 3,
       "closeDays": 14,
@@ -44,6 +45,7 @@
       "source": "Kenya National Guidelines for Cardiovascular Diseases Management 2018: severe hypertension reviewed within 24 hours (assumption until R-05 style check)"
     },
     "red-flag-bp": {
+      "actionableDays": 14,
       "firstContactHours": 1,
       "escalateDays": 1,
       "closeDays": 7,
@@ -52,6 +54,7 @@
       "source": "Same guideline: BP at or above 180/110 is a hypertensive urgency"
     },
     "red-flag-glucose": {
+      "actionableDays": 14,
       "firstContactHours": 1,
       "escalateDays": 1,
       "closeDays": 7,
@@ -60,6 +63,7 @@
       "source": "Unchanged from the red-flag-bp timer these loops ran on before issue #21; thresholds from Kenya diabetes guidelines 2018; WHO; clinician lead to confirm"
     },
     "abnormal-glucose": {
+      "actionableDays": 90,
       "firstContactHours": 24,
       "escalateDays": 3,
       "closeDays": 14,
@@ -68,6 +72,7 @@
       "source": "Kenya National Clinical Guidelines for Management of Diabetes Mellitus 2018"
     },
     "high-viral-load": {
+      "actionableDays": 180,
       "firstContactHours": 24,
       "escalateDays": 7,
       "closeDays": 14,
@@ -100,6 +105,7 @@
       "source": "eCHIS community referral: facility feedback expected within 2 days (assumption, R-04)"
     },
     "data-error": {
+      "actionableDays": 90,
       "firstContactHours": 72,
       "escalateDays": 7,
       "closeDays": 14,

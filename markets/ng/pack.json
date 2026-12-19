@@ -40,6 +40,7 @@
   "communityWorkerTitle": "Community health extension worker (CHEW)",
   "timers": {
     "abnormal-bp": {
+      "actionableDays": 90,
       "firstContactHours": 24,
       "escalateDays": 3,
       "closeDays": 14,
@@ -48,6 +49,7 @@
       "source": "Nigeria Hypertension Protocol for primary care 2020 (assumption pending check)"
     },
     "red-flag-bp": {
+      "actionableDays": 14,
       "firstContactHours": 1,
       "escalateDays": 1,
       "closeDays": 7,
@@ -56,6 +58,7 @@
       "source": "Same protocol: at or above 180/110 same-day referral"
     },
     "red-flag-glucose": {
+      "actionableDays": 14,
       "firstContactHours": 1,
       "escalateDays": 1,
       "closeDays": 7,
@@ -64,6 +67,7 @@
       "source": "Unchanged from the red-flag-bp timer these loops ran on before issue #21; thresholds from WHO; clinician lead to confirm"
     },
     "abnormal-glucose": {
+      "actionableDays": 90,
       "firstContactHours": 24,
       "escalateDays": 3,
       "closeDays": 14,
@@ -72,6 +76,7 @@
       "source": "Nigeria National Guideline for Diabetes 2023 (assumption)"
     },
     "high-viral-load": {
+      "actionableDays": 180,
       "firstContactHours": 24,
       "escalateDays": 7,
       "closeDays": 14,
@@ -104,6 +109,7 @@
       "source": "Community health extension worker referral practice (assumption)"
     },
     "data-error": {
+      "actionableDays": 90,
       "firstContactHours": 72,
       "escalateDays": 7,
       "closeDays": 14,
