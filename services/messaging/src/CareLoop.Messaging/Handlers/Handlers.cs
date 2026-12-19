@@ -43,11 +43,12 @@ public static class LoopClosedHandler
 {
     public const string Rule = "rule: loop closed with evidence";
 
-    /// <summary>A loop closed with evidence earns the patient a proposed airtime thank-you; a person approves it with a code (EC-MSG-016).</summary>
+    /// <summary>A loop closed with evidence because care was given earns the patient a proposed airtime thank-you; a person
+    /// approves it with a code (EC-MSG-016). A death, a duplicate or a data error earns nothing (issue #19).</summary>
     public static async Task Handle(LoopClosed m, MessagingDb db, CareDesk desk, CancellationToken ct)
     {
         if (!await db.TryClaimAsync(m, nameof(LoopClosedHandler), ct)) return;
-        if (string.IsNullOrWhiteSpace(m.EvidenceRef)) return;
+        if (string.IsNullOrWhiteSpace(m.EvidenceRef) || m.Reason is not ("Seen" or "Transferred")) return;
         await desk.ProposeRewardAsync(m.LoopId, m.PatientRef, RewardKind.Airtime, Rule, ct);
     }
 }
