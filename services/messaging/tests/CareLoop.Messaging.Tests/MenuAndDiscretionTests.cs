@@ -44,6 +44,24 @@ public sealed class MenuAndDiscretionTests
         Assert.False(r.Continue);
     }
 
+    [Theory, Trait("Category", "EdgeCase"), Trait("Category", "Regression")]
+    [InlineData("ke"), InlineData("za"), InlineData("ng")]
+    public void EC_MSG_024_with_no_visit_booked_my_next_visit_offers_days_instead_of_a_dash_in_every_language(string market)
+    {
+        var pack = MarketPack.Load(market);
+        foreach (var lang in pack.Languages)
+        {
+            var r = Menu.Answer(pack, lang, "1", Wednesday, null);
+            Assert.True(r.Continue, $"{market} {lang} ends the session with nothing to do");
+            Assert.DoesNotContain(": -", r.Text);
+            Assert.Contains("Thu 17 Dec", r.Text);
+            Assert.Null(Menu.Answer(pack, lang, "1*1", Wednesday, null).Choice);
+            Assert.Equal(new DateOnly(2026, 12, 17), Menu.Answer(pack, lang, "1*1*1", Wednesday, null).Day);
+        }
+
+        Assert.Contains("Mon 21 Dec", Menu.Answer(pack, pack.DefaultLanguage, "1", Wednesday, new DateOnly(2026, 12, 21)).Text);
+    }
+
     [Theory, Trait("Category", "EdgeCase")]
     [InlineData("ke"), InlineData("za"), InlineData("ng")]
     public void EC_MSG_001_no_template_or_menu_screen_in_any_language_names_a_condition_medicine_clinic_type_or_result(string market)

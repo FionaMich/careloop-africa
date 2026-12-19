@@ -13,13 +13,15 @@ public static class Menu
     public static MenuReply Answer(MarketPack pack, string language, string path, DateOnly today, DateOnly? nextVisit)
     {
         var steps = path.Split('*', StringSplitOptions.RemoveEmptyEntries);
+        // No visit booked: "my next visit" opens the day picker instead of a blank date (EC-MSG-24).
+        if (nextVisit is null && steps is ["1", ..]) steps[0] = "2";
         string T(string key, IReadOnlyDictionary<string, string>? args = null) => pack.Ussd[key][pack.LanguageOrDefault(language)].Replace("{ussd}", pack.UssdCode).Pipe(t => Fill(t, args));
         var days = Days(today);
         var dayArgs = new Dictionary<string, string> { ["d1"] = days[0].ToString("ddd d MMM"), ["d2"] = days[1].ToString("ddd d MMM"), ["d3"] = days[2].ToString("ddd d MMM") };
         return steps switch
         {
             [] => new(true, T("menu")),
-            ["1"] => new(false, T("next-visit", new Dictionary<string, string> { ["day"] = nextVisit?.ToString("ddd d MMM") ?? "-" })),
+            ["1"] => new(false, T("next-visit", new Dictionary<string, string> { ["day"] = nextVisit!.Value.ToString("ddd d MMM") })),
             ["2"] => new(true, T("choose-day", dayArgs)),
             ["2", var n] when Pick(n, days) is { } d => new(true, T("confirm-day", new Dictionary<string, string> { ["day"] = d.ToString("ddd d MMM") })),
             ["2", var n, "1"] when Pick(n, days) is { } d => new(false, T("day-saved", new Dictionary<string, string> { ["day"] = d.ToString("ddd d MMM") }), "ChoseDay", d),

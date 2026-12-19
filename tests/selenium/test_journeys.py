@@ -7,6 +7,7 @@ from conftest import REVEALING, wait
 PAGES = {"/worklist": "Open loops", "/care": "Care desk", "/simulator": "basic phone", "/helper": "Ask your clinic", "/scribe": "Consult scribe", "/ai": "AI ledger"}
 
 
+@pytest.mark.regression
 @pytest.mark.parametrize("path", PAGES)
 def test_page_renders_a_full_screen_of_synthetic_data(browser, path):
     d = browser(path)
@@ -17,6 +18,7 @@ def test_page_renders_a_full_screen_of_synthetic_data(browser, path):
     assert not [e["message"] for e in d.get_log("browser") if e["level"] == "SEVERE" and "favicon" not in e["message"]], "a clean console"
 
 
+@pytest.mark.regression
 def test_ussd_menu_reaches_the_next_visit_without_naming_a_condition(browser):
     d = browser("/simulator")
     phone = d.find_element(By.ID, "phone")
@@ -31,6 +33,7 @@ def test_ussd_menu_reaches_the_next_visit_without_naming_a_condition(browser):
     wait(d, lambda _: screen.text and screen.text != menu)
     for shown in (menu, screen.text):
         assert not REVEALING.search(shown), shown
+    assert ": -" not in screen.text, "EC-MSG-24: no visit booked must offer days, not a blank date"
 
 
 def test_worklist_nurse_filter_hides_every_card_without_a_nurse_loop(browser):
