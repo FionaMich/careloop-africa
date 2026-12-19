@@ -12,10 +12,11 @@ public sealed class LoopMetricsTests
     public void EC_OPS_07_a_loop_through_its_whole_life_reports_counts_and_hours_but_never_a_patient_or_a_reading()
     {
         var seen = new List<(string Instrument, double Value, Dictionary<string, string?> Tags)>();
+        var me = Environment.CurrentManagedThreadId; // the meter is static: other tests running in parallel record on their own threads
         using var listener = new MeterListener();
         listener.InstrumentPublished = (i, l) => { if (i.Meter.Name == "CareLoop.Loops") l.EnableMeasurementEvents(i); };
-        listener.SetMeasurementEventCallback<long>((i, v, tags, _) => seen.Add((i.Name, v, Collect(tags))));
-        listener.SetMeasurementEventCallback<double>((i, v, tags, _) => seen.Add((i.Name, v, Collect(tags))));
+        listener.SetMeasurementEventCallback<long>((i, v, tags, _) => { if (Environment.CurrentManagedThreadId == me) seen.Add((i.Name, v, Collect(tags))); });
+        listener.SetMeasurementEventCallback<double>((i, v, tags, _) => { if (Environment.CurrentManagedThreadId == me) seen.Add((i.Name, v, Collect(tags))); });
         listener.Start();
 
         var loop = Loop.Open("KE-CANARY-777", null, LoopType.RedFlagBp, "bp-severe", "182/112", "obs:canary", OwnerRole.Clinician, Now, TimeSpan.FromHours(4), TimeSpan.FromDays(1), TimeSpan.FromDays(7), "ke", Now);
