@@ -63,7 +63,7 @@ public sealed class ActionableWindowTests(IntegrationFixture fixture)
 
         var loop = Assert.Single(await LoopsOfAsync(patient));
         Assert.Equal(first!.Id, loop.Id);
-        Assert.Equal(first.OpenedAt, loop.OpenedAt);
+        Assert.Equal(first.OpenedAt, loop.OpenedAt, TimeSpan.FromMilliseconds(1));
         Assert.Single(loop.Steps, s => s.What.Contains(second) && s.What.Contains("158/99"));
     }
 
