@@ -6,7 +6,7 @@
   "wait": 8000,
   "dir": "REC/openmrs",
   "steps": [
-   "window.__tap=async s=>{const b=typeof s==='string'?document.querySelector(s):s;if(!b)return false;b.scrollIntoView({block:'center',behavior:'instant'});const r=b.getBoundingClientRect();window.__ripple(r.left+r.width/2,r.top+r.height/2);await new Promise(r=>setTimeout(r,220));b.click();return true};window.__byText=(sel,t)=>[...document.querySelectorAll(sel)].find(e=>e.textContent.trim()===t);'helpers'",
+   "window.__tap=async s=>{const b=typeof s==='string'?document.querySelector(s):s;if(!b)return false;b.scrollIntoView({block:'center',behavior:'instant'});const r=b.getBoundingClientRect();window.__ripple(r.left+r.width/2,r.top+r.height/2);await new Promise(r=>setTimeout(r,220));b.click();return true};window.__byText=(sel,t)=>[...document.querySelectorAll(sel)].find(e=>e.textContent.trim()===t);window.__waitFor=async(f,ms=60000)=>{const t=Date.now();while(Date.now()-t<ms){const e=f();if(e)return e;await new Promise(r=>setTimeout(r,300))}return null};'helpers'",
    {
     "mark": "OpenMRS 3, the reference application: the facility's own record. CareLoop adds nothing here, it reads"
    },
@@ -22,9 +22,9 @@
    {
     "mark": "Choose the location, as every clinician does at the start of a shift"
    },
-   "window.__tap(document.querySelector('label[for^=\"Outpatient\"], label') )",
+   "(async()=>window.__tap(await window.__waitFor(()=>window.__byText('label','Outpatient Clinic'))))()",
    2500,
-   "window.__tap(window.__byText('button','Confirm')||document.querySelector('button[type=submit]'))",
+   "(async()=>window.__tap(await window.__waitFor(()=>{const b=window.__byText('button','Confirm');return b&&!b.disabled?b:null})))()",
    10000,
    {
     "mark": "Home: the clinician's usual start, untouched"
@@ -33,9 +33,9 @@
    {
     "mark": "Search for Wanjiku, the persona whose 182 over 112 opened a loop"
    },
-   "location.href='/openmrs/spa/search?query=Wanjiku';'search'",
+   "history.pushState(null,'','/openmrs/spa/search?query=Wanjiku');dispatchEvent(new PopStateEvent('popstate'));'search'",
    10000,
-   "window.__tap('a[href*=\"/patient/\"]')",
+   "(async()=>{const a=await window.__waitFor(()=>document.querySelector('a[href*=\"11fc36d1\"]'),8000);if(a)return window.__tap(a);history.pushState(null,'','/openmrs/spa/patient/11fc36d1-f542-4579-ab63-5fd9af7f7afa/chart/Patient%20Summary');dispatchEvent(new PopStateEvent('popstate'));return 'nav'})()",
    12000,
    {
     "mark": "Her chart. The loops engine polls this over FHIR R4 (Patient, Observation, Condition, MedicationRequest, Encounter) and never writes to it"
@@ -56,7 +56,7 @@
    "window.__tap(window.__byText('a, button, span','Visits'))",
    9000,
    {
-    "mark": "The Open loops panel for this chart is built in apps/o3-open-loops and is not loaded in this shell yet"
+    "mark": "The Open loops panel from apps/o3-open-loops sits in her chart: the red flag, its owner, its deadline and Close with evidence"
    },
    6000
   ]

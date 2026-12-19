@@ -33,7 +33,7 @@ Sixteen silent GIFs, each a real recording of the running stack on 18 December 2
 
 ![The facility worklist: every open loop with its reason, owner and clock, filtered by who should act, one closed with evidence, and the clinician rules behind every flag](.github/readme/gifs/worklist.gif)
 
-![OpenMRS 3, the record itself: sign in, choose a location, find the persona, read the chart the loops engine polls over FHIR and never writes to](.github/readme/gifs/openmrs.gif)
+![OpenMRS 3, the record itself: sign in, choose a location, find Wanjiku, read her chart with the 182/112 reading and the Open loops panel (red flag, owner, deadline, Close with evidence), then Vitals; the loops engine polls this over FHIR and never writes to it](.github/readme/gifs/openmrs.gif)
 
 ![RabbitMQ between the services: exchanges, bindings, an inbox per service and the dead-letter twins, then a burst of events from the phone simulator](.github/readme/gifs/rabbitmq.gif)
 
@@ -387,7 +387,7 @@ Each line of a typical QA and test automation brief, where it lives in this repo
 | Unit and rules (.NET, Jest, node) | about 110 methods, more cases once theories run per country | every push, three countries in parallel | seconds |
 | Integration with Testcontainers | about 30 methods across the five services and the gateway | every push | about 2 minutes a country |
 | Edge cases by id | 77 tagged methods, reported as a table in the job summary | every push, per country | inside the above |
-| Regression | 6 .NET methods (one runs per country and language), 8 Playwright, 7 Selenium, 2 Python | every push (.NET, Python) and every e2e run (browser) | inside the above |
+| Regression | 12 .NET methods (one runs per country and language; six guard the actionable window from issue #23), 8 Playwright, 7 Selenium, 2 Python | every push (.NET, Python) and every e2e run (browser) | inside the above |
 | Browser end to end | 19 Playwright, 9 Selenium, the 8-step scripted journey | after every green `ci` on `main`, nightly, and on the laptop | about 3 minutes once the stack is up |
 | Live AI evaluation | 4, skipped without a key | `make eval-live` by hand | minutes, spends credit |
 
@@ -520,7 +520,8 @@ A nurse does not file a ticket when the worklist is slow. She stops opening it. 
 | `careloop_loops_opened_total` | counter | `type`, `market` | a rule opens a loop |
 | `careloop_loops_first_contact_hours` | histogram (1, 4, 12, 24, 48, 72, 168 h) | `type`, `market` | a loop moves from Open to Contacted: hours from the record in OpenMRS to the first attempt |
 | `careloop_loops_escalated_total` | counter | `type`, `market`, `to` | a timer passes and the loop goes to the next owner |
-| `careloop_loops_closed_total` | counter | `type`, `market`, `reason` | a loop closes, with its reason (`Seen`, `Transferred`, `Died`, `DataErrorResolved`, `Declined`, `Duplicate`) |
+| `careloop_loops_closed_total` | counter | `type`, `market`, `reason` | a loop closes, with its reason (`Seen`, `Transferred`, `Died`, `DataErrorResolved`, `Declined`, `Duplicate`, `OutsideWindow`) |
+| `careloop_loops_outside_window_total` | counter | `type`, `market` | a reading is older than its actionable window on first read, so it opens no loop ([issue #23](https://github.com/FionaMich/careloop-africa/issues/23)) |
 | `careloop_messages_total` | counter | `outcome` (sent, refused), `template`, `market` | a message is sent or refused by consent or discretion |
 
 Labels are a closed list: loop type, country, owner role, close reason, template id. Never a patient reference, a reading, a phone number or a free-text reason, because a label is stored forever and shown to anyone with dashboard access. `EC_OPS_07_a_loop_through_its_whole_life_reports_counts_and_hours_but_never_a_patient_or_a_reading` drives a canary loop (`KE-CANARY-777`, 182/112) through its whole life and fails if `CANARY` or `182` reaches any label. Code lives in [`LoopMetrics.cs`](services/loops/src/CareLoop.Loops/Domain/LoopMetrics.cs).
@@ -548,6 +549,14 @@ Labels are a closed list: loop type, country, owner role, close reason, template
 The last three have no error budget because one lost event can be one loop that never opened. `OutboxNotDraining` exists because of [issue #14]: events stored in the integration's outbox and never sent, while every health check stayed green. It could only be written once Wolverine's meters were really exported (db3fede). `InboxWithoutConsumer` exists because of [issue #6](https://github.com/FionaMich/careloop-africa/issues/6): a stray second consumer on `messaging.inbox` took half the messages. The lesson was to count consumers before trusting a queue, and the alert now does the counting.
 
 **Running it.** `make up` starts Prometheus on `http://127.0.0.1:9090` (bound to localhost, seven days of retention). Targets are at `/targets`, rules at `/rules`, alerts at `/alerts`. To also send everything to Grafana Cloud, run `scripts/set-grafana-token.sh` ([how and why](#setting-a-token-through-a-script)). It asks for the stack's OTLP endpoint, instance id and an access-policy token (metrics, logs and traces write) with hidden input, writes them to the git-ignored `.env` with mode 600, and restarts the collector with [`infra/otel/collector.grafana.yaml`](infra/otel/collector.grafana.yaml) layered on. That adds `deployment.environment=local-demo` and `data.classification=synthetic` to every signal. With no token, nothing leaves the laptop.
+
+**What Grafana Cloud shows.** The dashboard below lives in Fiona's Grafana Cloud stack (uid `careloop-africa`) and reads only the OTLP metrics the collector sends. Its six panels are loops closed by reason, readings outside the window by type, loops opened per minute, p95 latency by service, the Wolverine outbox and messages handled per minute. The two bar panels show running totals since each service last started, because `increase()` reads zero for a counter that first appears after a restart. Taken on 19 December 2026, they show the #23 reconcile: 3,850 loops closed as `OutsideWindow` and 237 as `Duplicate`, and 169 new readings already turned away for being too old (89 raised blood pressure, 14 red-flag blood pressure, 66 red-flag glucose).
+
+![Grafana Cloud dashboard CareLoop Africa: loops closed by reason (OutsideWindow 3,850, Duplicate 237), readings outside the window by type, loops opened per minute, p95 latency by service, outbox waiting and messages handled per minute, synthetic data](.github/readme/27-grafana/dashboard.png)
+
+The second picture is the check from [Setting a token through a script](#setting-a-token-through-a-script): Explore on `target_info`, filtered to `data_classification="synthetic"` and `deployment_environment="local-demo"`, lists the services that are sending. It shows four because `openmrs-integration` was paused at that moment to give the OpenMRS GIF recording the disk. Run unpaused, the same query returned all five.
+
+![Grafana Explore on target_info filtered to synthetic data from local-demo: four CareLoop services reporting, openmrs-integration paused for a recording](.github/readme/27-grafana/explore-target-info.png)
 
 **Azure Monitor and Application Insights.** The collector is the contrib build, which includes the `azuremonitor` exporter. Adding it with an Application Insights connection string sends the same traces, metrics and logs to Azure with no change to any service. It is not configured, because an Azure region for health data waits on ADR 0002 and on Fiona's approval.
 
@@ -598,6 +607,10 @@ Everything here was measured on 18 December 2026 against Anthropic's API with Fi
 | Patient helper | The patient's question, the language name, four passages from the country's patient guide (37 passages per country in Qdrant) | Name a medicine or dose, diagnose, reveal a result, cite a passage it was not given, exceed 80 words | A danger sign in any of the ten languages skips the model and returns the pack's emergency numbers; forbidden stems and uncited tokens reject the answer and the patient sees the fallback text | `/helper`, `POST /v1/helper/ask` |
 | Consult scribe | The nurse's typed or dictated account and the clinic's language list | Add a vital sign, a diagnosis, a medicine or a dose that the text does not state | Every number in the note must appear in the source text; phrases need 60 percent of their words in the source; dropped items are listed; flags come from the country pack's thresholds, never from the model; the FHIR bundle is `preliminary` until a clinician accepts it | `/scribe`, `POST /v1/scribe/draft` |
 | Discretion red team | Every SMS and USSD template of a country pack, rendered in every language with placeholder values, read by a model told it is a curious adult who shares the phone | Nothing; it only guesses | A guess of a condition, medicine, clinic type or result at confidence 0.5 or more is a leak; an unreadable reply counts as a leak; any leak fails the pack | `POST /v1/ai/discretion-audit?market=ke&reads=5&strong=true`, `make eval-discretion` |
+
+One point in the `patient-guide-ke` collection, as the Qdrant dashboard shows it. The payload holds the passage the helper may cite, its market, its source in the national guidelines, and Kiswahili keywords so a question asked in Kiswahili finds it. Nothing in the collection is about a patient.
+
+![Qdrant collection patient-guide-ke: the point running-out-of-medicine-before-the-next-visit with market ke, its text, its source (Kenya ART Guidelines 2022, differentiated service delivery) and Kiswahili keywords](.github/readme/15-retrieval/qdrant-patient-guide-ke.png)
 
 Rules the five share: patient identity never comes from the model; no name, phone or reference goes into a prompt; every call is recorded in `ai_events` with its tokens, cost, latency and decision but never its text; a person approves every draft before it is used; red-flag messages never reach a model. Each use has a call card in `docs/ai-governance/model-calls/` (private, like all of `docs/`) that states its exact inputs, guardrails before and after, model, region and fallback.
 
@@ -1040,6 +1053,8 @@ RabbitMQ carries every event between services. The overview shows the publish sp
 
 ![RabbitMQ overview after the demo data script: a publish spike to 7 messages a second, 14 connections, 17 channels, 18 exchanges, 16 queues, 13 consumers, one node with 52 MiB in use](.github/readme/01-repo-ci-and-harness/rabbitmq-overview.png)
 
+![RabbitMQ exchanges: 18 in all, one durable fanout per service (careloop.community, careloop.loops, careloop.messaging, careloop.openmrs-integration, careloop.patient-api) each with its dead-letter twin, beside the broker's own amq.* exchanges](.github/readme/01-repo-ci-and-harness/rabbitmq-exchanges.png)
+
 ![RabbitMQ exchange careloop.loops: a durable fanout bound to community.inbox, messaging.inbox and patient-api.inbox](.github/readme/01-repo-ci-and-harness/rabbitmq-exchange-loops.png)
 
 ![RabbitMQ queues: a dead-letter queue and an inbox per service, all durable, every inbox with a dead-letter exchange and one consumer, nothing waiting](.github/readme/01-repo-ci-and-harness/rabbitmq-queues.png)
@@ -1362,6 +1377,12 @@ Work lands on `main` in small commits, each one a pushed step with CI on it. Eac
 [![Two-and-a-half-minute CareLoop Africa demo: a community referral becoming a loop with an owner and a deadline, a discreet Kiswahili SMS, the USSD reschedule, the guarded AI handover note, the three country packs, the Compose stack and the tests](.github/readme/14-three-country-demo/frame-003.jpg)](https://github.com/FionaMich/careloop-africa/releases/download/demo-2026-12-16/careloop-africa-demo-2026-12-16.mp4)
 
 Release [`demo-2026-12-16`](https://github.com/FionaMich/careloop-africa/releases/tag/demo-2026-12-16). Ten scenes, 1920 by 1080, narrated. Synthetic data only, no keys, no real names. The test, pack and guard scenes are the real output of 16 December; the worklist, USSD and Compose scenes are expected output written from the code, as step 14 says, until the end-to-end run replaces them.
+
+Two stills from it. The first is the stack the video ran on, every service healthy. The second is the referral becoming a loop: the CHT report for Wanjiku is accepted, and the worklist gives each open loop its rule, its owner and its clock, with the canary persona flagged as a canary.
+
+![Demo still: docker compose ps with the gateway, five services, Postgres, RabbitMQ and the OpenMRS backend all healthy](.github/readme/14-three-country-demo/frame-112.jpg)
+
+![Demo still: a CHT referral for Wanjiku posted to community, then the loops worklist with RedFlagBp 182/112 owned by the nurse with first contact by 17 December, HighViralLoad, MissedVisit owned by the community, AbnormalGlucose and the canary](.github/readme/14-three-country-demo/frame-040.jpg)
 
 ## Licence
 
