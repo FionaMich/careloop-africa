@@ -43,4 +43,26 @@ public sealed class FhirMapperTests
         Assert.Equal(FhirMapper.ViralLoad, viralLoad.Code);
         Assert.Equal(4931m, viralLoad.Value);
     }
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public void An_OpenMRS_lab_order_is_not_a_community_referral()
+    {
+        // FHIR2 builds every ServiceRequest from a TestOrder and sets no category, so each lab order opened a referral loop
+        // and a community task (issue #18).
+        Assert.Null(FhirMapper.Map(LabOrder()));
+    }
+
+    [Fact]
+    public void A_service_request_in_the_patient_referral_category_is_a_referral()
+    {
+        var request = LabOrder();
+        request.Category.Add(new CodeableConcept("http://snomed.info/sct", "3457005"));
+
+        var referral = Assert.IsType<ReferralRecorded>(FhirMapper.Map(request));
+        Assert.Equal("1d14ac67-a482-413b-bb6f-5e3304a06262", referral.ReferralRef);
+    }
+
+    private static ServiceRequest LabOrder() =>
+        new FhirJsonDeserializer().Deserialize<ServiceRequest>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Recorded", "servicerequest-lab-order.json")));
 }

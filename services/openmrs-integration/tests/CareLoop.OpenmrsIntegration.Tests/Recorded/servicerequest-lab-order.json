@@ -1,0 +1,64 @@
+{
+  "resourceType": "ServiceRequest",
+  "id": "1d14ac67-a482-413b-bb6f-5e3304a06262",
+  "meta": {
+    "versionId": "1797529605000",
+    "lastUpdated": "2026-12-17T17:46:45.000+00:00"
+  },
+  "identifier": [
+    {
+      "use": "usual",
+      "type": {
+        "coding": [
+          {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "PLAC",
+            "display": "Placer Identifier"
+          }
+        ]
+      },
+      "value": "ORD-158"
+    }
+  ],
+  "status": "active",
+  "intent": "order",
+  "code": {
+    "coding": [
+      {
+        "code": "159497AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "display": "Serum calcium"
+      },
+      {
+        "system": "http://loinc.org",
+        "code": "17861-6"
+      },
+      {
+        "system": "https://cielterminology.org",
+        "code": "159497"
+      },
+      {
+        "system": "http://snomed.info/sct/",
+        "code": "271240001"
+      }
+    ],
+    "text": "Serum calcium"
+  },
+  "subject": {
+    "reference": "Patient/a065daa2-9303-4dd8-b9f3-175141719b4e",
+    "type": "Patient"
+  },
+  "encounter": {
+    "reference": "Encounter/dd6c572c-92a5-44a6-ae1c-77ab38d051d0",
+    "type": "Encounter"
+  },
+  "occurrencePeriod": {
+    "start": "2026-03-10T11:45:22+00:00"
+  },
+  "requester": {
+    "reference": "Practitioner/1fee2f21-82f3-4aab-8d87-f1cf19034649",
+    "type": "Practitioner",
+    "identifier": {
+      "value": "nurse"
+    }
+  }
+}
