@@ -87,6 +87,8 @@ public sealed class IntegrationFixture : IAsyncLifetime
             // OpenMRS is the in-memory fake below; tests run poll passes themselves, so the timer stays off.
             web.UseSetting("OpenMrs:BaseUrl", "http://fake-openmrs/openmrs");
             web.UseSetting("OpenMrs:PollingEnabled", "false");
+            web.UseSetting("OpenMrs:PageSize", "2");
+            web.UseSetting("OpenMrs:PagesPerPass", "1");
             web.ConfigureServices(services =>
             {
                 services.AddHttpClient<OpenmrsClient>().ConfigurePrimaryHttpMessageHandler(() => OpenMrs);
