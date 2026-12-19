@@ -213,6 +213,21 @@ The threat model, the trust boundaries, the network layout and the eight things 
 - **Images and charts.** Chiselled Ubuntu base with no shell, non-root, read-only root filesystem, dropped capabilities, resource limits, a pod disruption budget, a workload identity per service account, secrets from a secret store through the CSI driver. Trivy fails CI on any CRITICAL or HIGH finding with a fix.
 - **Secrets.** gitleaks runs in pre-commit and in CI, a forbidden-files check refuses a tracked `.env` or key, and the example env file holds empty values. The history has been scanned: five commits, 1.46 MB, no leaks.
 
+### Setting a token through a script
+
+A token pasted into a chat stays in that transcript. Typed as a command argument, it lands in the shell history and in `ps` for anyone on the machine. Saved in a tracked file, it is one `git add` from being public. So every token this project needs reaches the laptop through a small script that Fiona runs in her own terminal. [`scripts/set-grafana-token.sh`](scripts/set-grafana-token.sh) is the pattern:
+
+1. **Hidden input.** `read -rsp` asks for the token without echoing it. It is never a command argument, so it is not in the history or the process list.
+2. **Checked before it is saved.** The endpoint must look like `https://otlp-gateway-prod-<region>.grafana.net/otlp`, the instance ID must be a number and the token must start `glc_`. A wrong paste fails at once instead of producing a collector that silently exports nothing.
+3. **Saved where git cannot take it.** The values go into `.env`, which is git-ignored, created with mode `600` (only Fiona's user can read it). Old `GRAFANA_OTLP_` lines are removed first, so running it again replaces the token instead of adding a second one.
+4. **Used only when present.** Compose adds the Grafana overlay with `${GRAFANA_OTLP_TOKEN:+--config=/etc/otelcol/grafana.yaml}`. With no token the collector runs its local configuration and nothing leaves the laptop.
+5. **One container restarted.** Only the collector is recreated, because it is the only thing that reads these values.
+6. **Guards behind it.** gitleaks in pre-commit and CI, and the forbidden-files check that refuses a tracked `.env`, catch the case where a token ends up in a file anyway.
+
+To check it worked without ever looking at the token, run `docker inspect careloop-africa-otel-collector-1 --format '{{join .Args " "}}'`. It should list both `config.yaml` and `grafana.yaml`, and `docker compose logs otel-collector` should show no export errors. In Grafana, Explore on the Prometheus data source should then show `target_info` for each `service_name`. On 19 December, `count by (service_name) (target_info{deployment_environment="local-demo"})` returned all five services a few minutes after the collector restarted. To rotate, create a new token on the stack's OpenTelemetry page, run the script again, then delete the old token in Grafana.
+
+If the restart seems to hang (it did on 19 December, when the integration's catch-up kept the disk at 86% IO pressure), check `cat /proc/pressure/io` and wait. Do not start a second `docker compose up` for the collector: Docker is still creating the new container under a temporary name, so a second run fails with a name conflict and changes nothing.
+
 ## Standards: FHIR R4, the clinical codes and the community shape
 
 CareLoop Africa invents no record format. It reads the medical record in HL7 FHIR R4, the international standard for exchanging health records as typed resources over REST, and it names every reading by the code OpenMRS already gives it.
@@ -531,7 +546,7 @@ Labels are a closed list: loop type, country, owner role, close reason, template
 
 The last three have no error budget because one lost event can be one loop that never opened. `OutboxNotDraining` exists because of [issue #14]: events stored in the integration's outbox and never sent, while every health check stayed green. It could only be written once Wolverine's meters were really exported (db3fede). `InboxWithoutConsumer` exists because of [issue #6](https://github.com/FionaMich/careloop-africa/issues/6): a stray second consumer on `messaging.inbox` took half the messages. The lesson was to count consumers before trusting a queue, and the alert now does the counting.
 
-**Running it.** `make up` starts Prometheus on `http://127.0.0.1:9090` (bound to localhost, seven days of retention). Targets are at `/targets`, rules at `/rules`, alerts at `/alerts`. To also send everything to Grafana Cloud, run `scripts/set-grafana-token.sh`. It asks for the stack's OTLP endpoint, instance id and an access-policy token (metrics, logs and traces write) with hidden input, writes them to the git-ignored `.env` with mode 600, and restarts the collector with [`infra/otel/collector.grafana.yaml`](infra/otel/collector.grafana.yaml) layered on. That adds `deployment.environment=local-demo` and `data.classification=synthetic` to every signal. With no token, nothing leaves the laptop.
+**Running it.** `make up` starts Prometheus on `http://127.0.0.1:9090` (bound to localhost, seven days of retention). Targets are at `/targets`, rules at `/rules`, alerts at `/alerts`. To also send everything to Grafana Cloud, run `scripts/set-grafana-token.sh` ([how and why](#setting-a-token-through-a-script)). It asks for the stack's OTLP endpoint, instance id and an access-policy token (metrics, logs and traces write) with hidden input, writes them to the git-ignored `.env` with mode 600, and restarts the collector with [`infra/otel/collector.grafana.yaml`](infra/otel/collector.grafana.yaml) layered on. That adds `deployment.environment=local-demo` and `data.classification=synthetic` to every signal. With no token, nothing leaves the laptop.
 
 **Azure Monitor and Application Insights.** The collector is the contrib build, which includes the `azuremonitor` exporter. Adding it with an Application Insights connection string sends the same traces, metrics and logs to Azure with no change to any service. It is not configured, because an Azure region for health data waits on ADR 0002 and on Fiona's approval.
 
