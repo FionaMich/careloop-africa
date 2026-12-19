@@ -1,0 +1,93 @@
+name: e2e
+
+# The whole stack on a GitHub runner: OpenMRS 3, the five services and the gateway from the images ci pushed, seeded
+# with the synthetic personas, then the scripted journey, Playwright and Selenium. Runs after every green ci on main,
+# every night at 05:00 Nairobi time, and by hand. A failure opens (or comments on) one issue labelled e2e-failure.
+on:
+  workflow_run:
+    workflows: [ci]
+    branches: [main]
+    types: [completed]
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+  issues: write
+
+concurrency:
+  group: e2e
+  cancel-in-progress: false
+
+jobs:
+  journeys:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MARKET: ke
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: start the stack from the scanned images
+        run: make up-from-registry REGISTRY=ghcr.io/${GITHUB_REPOSITORY,,}
+      - name: wait for the gateway and OpenMRS
+        run: |
+          for i in $(seq 1 120); do
+            curl -fsS localhost:8080/health/ready >/dev/null 2>&1 && curl -fsS -o /dev/null localhost:8090/openmrs/ws/rest/v1/session && break
+            sleep 10
+          done
+          curl -fsS localhost:8080/health/ready
+      - name: seed the synthetic personas
+        run: make seed
+      - name: scripted journey (CHT referral, discreet SMS, USSD, loop scheduled, canary scan)
+        run: ./scripts/e2e.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/web/package-lock.json
+      - name: Playwright
+        working-directory: tests/web
+        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium && npx playwright test
+      - uses: astral-sh/setup-uv@v6
+      - name: Selenium on the same Chromium
+        if: success() || failure()
+        working-directory: tests/selenium
+        run: |
+          uv venv -q .venv && uv pip install -q --python .venv/bin/python -r pyproject.toml
+          CHROME="$(ls $HOME/.cache/ms-playwright/chromium-*/chrome-linux64/chrome | tail -1)" .venv/bin/pytest
+      - name: QA summary
+        if: always()
+        working-directory: tests/web
+        run: node scripts/summary.mjs | tee summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: service logs (ids only; the canary scan above proves it)
+        if: always()
+        run: docker compose logs --no-color > compose.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-evidence
+          path: |
+            tests/web/playwright-report/
+            tests/web/test-results/
+            tests/selenium/results/
+            compose.log
+          retention-days: 14
+      - name: open or update the e2e-failure issue
+        if: failure() && github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create e2e-failure --color B60205 --description "The nightly or post-merge browser journeys failed" 2>/dev/null || true
+          body="$(printf 'Run: %s\nCommit: %s\n\n%s\n\nTriage: open the Playwright trace in the e2e-evidence artifact, then classify as product bug, test bug, environment or flake (README, Browser QA, Triage).' "$RUN" "$GITHUB_SHA" "$(cat tests/web/summary.md 2>/dev/null)")"
+          n=$(gh issue list --label e2e-failure --state open --json number -q '.[0].number')
+          if [ -n "$n" ]; then gh issue comment "$n" --body "$body"; else gh issue create --title "e2e journeys failing on main" --label e2e-failure --body "$body"; fi

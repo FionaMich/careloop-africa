@@ -1,0 +1,42 @@
+name: Bug
+description: Something CareLoop Africa does wrong. Synthetic data only; never paste a real patient, phone number or key.
+labels: [bug, needs-triage]
+body:
+  - type: input
+    id: summary
+    attributes: { label: What is wrong, description: One sentence a nurse or a patient would recognise. }
+    validations: { required: true }
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - "S1: a patient could be harmed or exposed (a condition named in a message, a loop that never opens)"
+        - "S2: a care workflow is blocked or wrong for some users"
+        - "S3: degraded or confusing, with a workaround"
+        - "S4: cosmetic"
+    validations: { required: true }
+  - type: dropdown
+    id: found-by
+    attributes:
+      label: Found by
+      options: [unit or integration test, edge-case test, Playwright, Selenium, CI country matrix, load or chaos test, AI eval, the live stack, a person]
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes: { label: Steps to reproduce, description: "From `make up && make seed`. Name the persona, the market (ke, za, ng) and the page or endpoint.", render: markdown }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: Expected }
+    validations: { required: true }
+  - type: textarea
+    id: actual
+    attributes: { label: Actual, description: The error, the screen text, the status code. Logs carry ids only. }
+    validations: { required: true }
+  - type: textarea
+    id: evidence
+    attributes: { label: Evidence, description: "A Playwright trace, a Selenium screenshot, a test output, a Grafana panel or a log query." }
+  - type: input
+    id: regression
+    attributes: { label: Regression test, description: "The test that failed before the fix and passes after it. Tagged Regression (.NET), @regression (Playwright) or regression (pytest)." }
