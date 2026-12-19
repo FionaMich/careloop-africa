@@ -139,7 +139,7 @@ public static class CareLoopService
             }
             else
             {
-                // Topics and subscriptions are created by Terraform (infra/modules/messaging); the identity can only send and receive.
+                // Topics and subscriptions must already exist (no Terraform for them yet, phase 3); the identity can only send and receive.
                 // Service Bus has its own dead-letter queue per subscription, so no custom dead-letter endpoint here.
                 opts.UseAzureServiceBus(serviceBus!, new DefaultAzureCredential()).SystemQueuesAreEnabled(false);
                 opts.Publish(rule =>
