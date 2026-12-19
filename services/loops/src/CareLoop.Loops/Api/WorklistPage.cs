@@ -115,7 +115,7 @@ public static class WorklistPage
                     var span = Math.Max(1, (l.EscalateAt - l.OpenedAt).TotalMinutes);
                     var fill = Math.Clamp((now - l.OpenedAt).TotalMinutes / span * 100, 0, 100);
                     var tick = Math.Clamp((l.FirstContactDueAt - l.OpenedAt).TotalMinutes / span * 100, 0, 100);
-                    sb.Append($"<div class=\"loop\"><div><div class=\"why\">{WebUtility.HtmlEncode(Why(l))}</div><div class=\"sub\">{WebUtility.HtmlEncode(l.ReasonCode)} · opened {l.OpenedAt.ToOffset(pack.Zone.GetUtcOffset(l.OpenedAt)):d MMM HH:mm}</div></div>")
+                    sb.Append($"<div class=\"loop\" data-owner=\"{l.OwnerRole}\"><div><div class=\"why\">{WebUtility.HtmlEncode(Why(l))}</div><div class=\"sub\">{WebUtility.HtmlEncode(l.ReasonCode)} · opened {l.OpenedAt.ToOffset(pack.Zone.GetUtcOffset(l.OpenedAt)):d MMM HH:mm}</div></div>")
                       .Append($"<div>{WebUtility.HtmlEncode(l.OwnerRole == OwnerRole.Community ? pack.CommunityWorkerTitle : l.OwnerRole.ToString())}</div>")
                       .Append($"<div><span class=\"status {statusClass}\">{WebUtility.HtmlEncode(status)}</span></div>")
                       .Append($"<div class=\"due{(isLate ? " late" : "")}\"><b>{(l.Status == LoopStatus.Open ? "Contact by" : "Escalates")} {due.ToOffset(pack.Zone.GetUtcOffset(due)):ddd HH:mm}</b><span class=\"rel\">{Relative(due, now)}</span><div class=\"bar{(isLate ? " late" : "")}\"><i style=\"width:{fill:0}%\"></i><s style=\"left:{tick:0}%\"></s></div><div class=\"bar-l\"><span>opened</span><span>first contact</span><span>escalates</span></div></div>");

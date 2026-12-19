@@ -10,11 +10,11 @@ for (const owner of ['Clinician', 'Nurse', 'Community']) {
     const chip = page.locator(`[data-f="${owner}"]`);
     await chip.click();
     await expect(chip).toHaveAttribute('aria-pressed', 'true');
-    const label = await chip.locator('span').first().innerText();
     const shown = page.locator('[data-owners]:not(.hide)');
     const owners = await shown.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.owners ?? ''));
     for (const o of owners) expect(o.split(' ')).toContain(owner);
-    const rows = shown.locator('.loop', { hasText: label });
+    // By the row's owner, not its text: a timeline line such as "Escalated from Clinician to Community" names a past owner (issue #9).
+    const rows = shown.locator(`.loop[data-owner="${owner}"]`);
     await expect(rows).toHaveCount(Number(await chip.locator('.n').innerText()));
   });
 }

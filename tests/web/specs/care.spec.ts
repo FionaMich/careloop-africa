@@ -22,7 +22,11 @@ test('refuses to let the nurse who drafted a campaign approve it herself', async
   await expect(page.locator('#camps tr', { hasText: 'Sat 30 Jan' }).first()).toContainText('Rejected');
 });
 
-test('the deny list stops a chat reply that names a test, and lets a plain reply through', async ({ page }) => {
+test('the deny list stops a chat reply that names a test, and lets a plain reply through', async ({ page, request }) => {
+  // Arrange its own conversation: a fresh stack has no chat until a patient writes (issue #9).
+  expect((await request.post('/messaging/v1/gateway/inbound', { data: { from: '0700000102', text: 'Can I come on Friday instead?' } })).ok()).toBe(true);
+  await page.reload();
+  await page.evaluate(() => { for (let i = 1; i < 2000; i++) clearInterval(i); });
   const thread = page.locator('#threads [data-t]').first();
   await thread.click();
   const before = await page.locator('#msgs .bubble').count();
