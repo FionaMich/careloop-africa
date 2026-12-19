@@ -6,7 +6,7 @@ COMPOSE := docker compose
 MARKET ?= ke
 SLN := CareLoopAfrica.slnx
 
-.PHONY: help up up-from-registry down build new-service seed test test-edge test-e2e test-web test-regression seed-synthea test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile test-o3 video eval-live eval-discretion ai-usage
+.PHONY: help up up-from-registry down build new-service seed test test-edge test-e2e test-web test-regression seed-synthea test-contract test-mcp eval chaos load interview cluster-up screenshots chain chain-bench deploy destroy test-all mobile test-mobile test-o3 video eval-live eval-discretion ai-usage docs-pdf
 
 help: ## List commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -113,5 +113,9 @@ test-o3: ## OpenMRS 3 module tests: worklist order, deadline words, close-with-e
 
 video: ## Narrate and render the demo video with ElevenLabs and Remotion (ELEVENLABS_API_KEY in video/.env)
 	$(MAKE) -C video
+
+docs-pdf: ## Render docs/ Markdown drafts to A4 PDFs beside them, then move each draft to the Trash (the three files CLAUDE.md loads stay Markdown)
+	node scripts/docs-pdf.mjs
+	find docs -name "*.md" ! -path docs/brief.md ! -path docs/build-outline.md ! -path docs/research/sources.md -exec gio trash {} +
 
 test-all: build test test-edge test-mcp eval chaos test-contract ## Everything above, as CI runs it
