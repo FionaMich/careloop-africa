@@ -115,14 +115,14 @@ public static class WorklistPage
                     var span = Math.Max(1, (l.EscalateAt - l.OpenedAt).TotalMinutes);
                     var fill = Math.Clamp((now - l.OpenedAt).TotalMinutes / span * 100, 0, 100);
                     var tick = Math.Clamp((l.FirstContactDueAt - l.OpenedAt).TotalMinutes / span * 100, 0, 100);
-                    sb.Append($"<div class=\"loop\" data-owner=\"{l.OwnerRole}\"><div><div class=\"why\">{WebUtility.HtmlEncode(Why(l))}</div><div class=\"sub\">{WebUtility.HtmlEncode(l.ReasonCode)} · opened {l.OpenedAt.ToOffset(pack.Zone.GetUtcOffset(l.OpenedAt)):d MMM HH:mm}</div></div>")
+                    sb.Append($"<div class=\"loop\" data-owner=\"{l.OwnerRole}\"><div><div class=\"why\">{WebUtility.HtmlEncode(Why(l))}</div><div class=\"sub\">{WebUtility.HtmlEncode(l.ReasonCode)} · opened {Stamp(l.OpenedAt, now, pack.Zone)}</div></div>")
                       .Append($"<div>{WebUtility.HtmlEncode(l.OwnerRole == OwnerRole.Community ? pack.CommunityWorkerTitle : l.OwnerRole.ToString())}</div>")
                       .Append($"<div><span class=\"status {statusClass}\">{WebUtility.HtmlEncode(status)}</span></div>")
-                      .Append($"<div class=\"due{(isLate ? " late" : "")}\"><b>{(l.Status == LoopStatus.Open ? "Contact by" : "Escalates")} {due.ToOffset(pack.Zone.GetUtcOffset(due)):ddd HH:mm}</b><span class=\"rel\">{Relative(due, now)}</span><div class=\"bar{(isLate ? " late" : "")}\"><i style=\"width:{fill:0}%\"></i><s style=\"left:{tick:0}%\"></s></div><div class=\"bar-l\"><span>opened</span><span>first contact</span><span>escalates</span></div></div>");
+                      .Append($"<div class=\"due{(isLate ? " late" : "")}\"><b>{(l.Status == LoopStatus.Open ? "Contact by" : "Escalates")} {Deadline(due, now, pack.Zone)}</b><span class=\"rel\">{Relative(due, now)}</span><div class=\"bar{(isLate ? " late" : "")}\"><i style=\"width:{fill:0}%\"></i><s style=\"left:{tick:0}%\"></s></div><div class=\"bar-l\"><span>opened</span><span>first contact</span><span>escalates</span></div></div>");
                     sb.Append("<ol class=\"steps\">");
                     foreach (var s in l.Steps.TakeLast(3))
                     {
-                        sb.Append($"<li><time>{s.At.ToOffset(pack.Zone.GetUtcOffset(s.At)):d MMM HH:mm}</time><span>{WebUtility.HtmlEncode(s.What)}</span></li>");
+                        sb.Append($"<li><time>{Stamp(s.At, now, pack.Zone)}</time><span>{WebUtility.HtmlEncode(s.What)}</span></li>");
                     }
 
                     sb.Append($"<li class=\"next\"><time>next</time><span>{WebUtility.HtmlEncode(Next(l))}</span></li></ol></div>");
@@ -177,9 +177,14 @@ public static class WorklistPage
         _ => "Closed with evidence",
     };
 
-    public static string Stamp(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone) => $"{at.ToOffset(zone.GetUtcOffset(at)):d MMM HH:mm}";
+    public static string Stamp(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        var local = at.ToOffset(zone.GetUtcOffset(at));
+        return local.Year == now.ToOffset(zone.GetUtcOffset(now)).Year ? $"{local:d MMM HH:mm}" : $"{local:d MMM yyyy HH:mm}";
+    }
 
-    public static string Deadline(DateTimeOffset due, DateTimeOffset now, TimeZoneInfo zone) => $"{due.ToOffset(zone.GetUtcOffset(due)):ddd HH:mm}";
+    public static string Deadline(DateTimeOffset due, DateTimeOffset now, TimeZoneInfo zone) =>
+        (due - now).Duration() <= TimeSpan.FromDays(6) ? $"{due.ToOffset(zone.GetUtcOffset(due)):ddd HH:mm}" : Stamp(due, now, zone);
 
     public static string Why(Loop l) => l.Type switch
     {
