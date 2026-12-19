@@ -15,6 +15,7 @@ Idempotent: a state file maps each Synthea id to its OpenMRS uuid, so a second r
 Standard library only, like seed.py. Usage: make seed-synthea MARKET=ke POPULATION=2000
 """
 import csv, hashlib, json, os, sys, threading, time
+from urllib.parse import quote
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
@@ -71,6 +72,20 @@ def identifier(source):
     if status not in (200, 201):
         raise RuntimeError(f"identifier {status}")
     return body["identifier"]
+
+
+def create_patient(body, openmrs=None):
+    """The new patient's uuid. A POST that timed out may still have saved the patient, and its retry is then refused
+    because the identifier is taken (issue #11), so a refusal is checked against the identifier just sent."""
+    base = openmrs or OPENMRS
+    status, created = send("POST", f"{base}/ws/rest/v1/patient", body)
+    if status in (200, 201):
+        return created["uuid"]
+    found_status, found = send("GET", f"{base}/ws/rest/v1/patient?identifier={quote(body['identifiers'][0]['identifier'])}")
+    results = found.get("results", []) if found_status == 200 and isinstance(found, dict) else []
+    if len(results) == 1:
+        return results[0]["uuid"]
+    raise RuntimeError(f"patient {status}")
 
 
 def local_person(pat, index):
@@ -130,15 +145,17 @@ def load(pat, index, ids, state):
     body = {"person": {"names": [{"givenName": p["given"], "familyName": p["family"]}], "gender": p["gender"], "birthdate": p["birthdate"],
                        "addresses": [{"cityVillage": p["city"], "country": p["country"]}]},
             "identifiers": [{"identifier": ident, "identifierType": ids["id_type"], "location": ids["location"], "preferred": True}]}
-    status, created = send("POST", f"{OPENMRS}/ws/rest/v1/patient", body)
-    if status not in (200, 201):
-        return f"patient {status}"
-    ref = created["uuid"]
+    try:
+        ref = create_patient(body)
+    except RuntimeError as e:
+        return str(e)
     times = sorted(visits)
     for when in times:
         obs = [{"concept": c, "value": v} for c, v in visits[when].items()]
         if hiv and when == times[-1] and ids["return_visit"]:
             obs.append({"concept": ids["return_visit"], "value": (when + timedelta(days=30)).date().isoformat()})
+        # shortcut: an encounter POST that timed out after OpenMRS saved it is sent again; with read-sync indexing a write
+        # takes well under the 60 s timeout. Look the encounter up by patient and time first if timeouts come back.
         send("POST", f"{OPENMRS}/ws/rest/v1/encounter", {"patient": ref, "encounterType": ids["vitals"], "location": ids["location"],
                                                        "encounterDatetime": when.strftime("%Y-%m-%dT%H:%M:%S.000+0000"), "obs": obs})
     adult = (NOW.date().year - int(p["birthdate"][:4])) >= 18
