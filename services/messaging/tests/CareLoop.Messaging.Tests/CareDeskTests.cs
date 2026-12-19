@@ -277,7 +277,7 @@ public sealed class CareDeskTests(IntegrationFixture fixture)
         PatientReplied? reply = null;
         while (reply is null && DateTime.UtcNow < deadline)
         {
-            reply = PatientRepliedProbe.Seen.FirstOrDefault(r => r.LoopId == older || r.LoopId == newest);
+            reply = PatientRepliedProbeHandler.Seen.FirstOrDefault(r => r.LoopId == older || r.LoopId == newest);
             if (reply is null) await Task.Delay(100, Ct);
         }
 
@@ -362,7 +362,7 @@ public sealed class CareDeskTests(IntegrationFixture fixture)
     }
 }
 
-public static class PatientRepliedProbe
+public static class PatientRepliedProbeHandler
 {
     public static readonly System.Collections.Concurrent.ConcurrentQueue<PatientReplied> Seen = new();
 
