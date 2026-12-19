@@ -13,6 +13,7 @@
     <ProjectReference Include="../../src/CareLoop.OpenmrsIntegration/CareLoop.OpenmrsIntegration.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Recorded/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../../infra/postgres/service-roles.sql" Link="service-roles.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

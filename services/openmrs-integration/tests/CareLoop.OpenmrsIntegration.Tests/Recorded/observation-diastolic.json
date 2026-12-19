@@ -1,0 +1,124 @@
+{
+ "resourceType": "Observation",
+ "id": "2412b4e8-3d3f-4889-92ae-93eda1887615",
+ "meta": {
+  "versionId": "1797674079000",
+  "lastUpdated": "2026-12-19T09:54:39.000+00:00"
+ },
+ "text": {
+  "status": "generated",
+  "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><table class=\"hapiPropertyTable\"><tbody><tr><td>Id:</td><td>2412b4e8-3d3f-4889-92ae-93eda1887615</td></tr><tr><td>Status:</td><td>FINAL</td></tr><tr><td>Category:</td><td> Exam </td></tr><tr><td>Code:</td><td>Diastolic blood pressure</td></tr><tr><td>Subject:</td><td><a href=\"http://localhost:8080/openmrs/ws/fhir2/R4/Patient/6d026ec1-74c6-4cfa-bf43-d14c06514a62\">Otieno Wanjiku (OpenMRS ID: 1001Y6H)</a></td></tr><tr><td>Encounter:</td><td><a href=\"http://localhost:8080/openmrs/ws/fhir2/R4/Encounter/4891af85-044b-4951-8e31-daaf59f92abd\">Encounter/4891af85-044b-4951-8e31-daaf59f92abd</a></td></tr><tr><td>Effective:</td><td> 09 February 2026 00:03:25 </td></tr><tr><td>Issued:</td><td>19/12/2026 09:54:39 AM</td></tr><tr><td>Value:</td><td>73 mmHg </td></tr><tr><td>Interpretation:</td><td> Normal </td></tr><tr><td>Reference Ranges:</td><td><table class=\"subPropertyTable\"><tbody><tr><th>-</th><th>Low</th><th>High</th><th>Type</th><th>Applies To</th><th>Age</th></tr><tr><td>1</td><td>60 </td><td>80 </td><td> normal </td><td/><td> - </td></tr><tr><td>2</td><td>50 </td><td>110 </td><td> treatment </td><td/><td> - </td></tr><tr><td>3</td><td>0 </td><td>150 </td><td> absolute </td><td/><td> - </td></tr></tbody></table></td></tr></tbody></table></div>"
+ },
+ "status": "final",
+ "category": [
+  {
+   "coding": [
+    {
+     "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+     "code": "exam",
+     "display": "Exam"
+    }
+   ]
+  }
+ ],
+ "code": {
+  "coding": [
+   {
+    "code": "5086AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "display": "Diastolic blood pressure"
+   },
+   {
+    "system": "http://loinc.org",
+    "code": "35094-2"
+   },
+   {
+    "system": "https://cielterminology.org",
+    "code": "5086"
+   },
+   {
+    "system": "http://snomed.info/sct/",
+    "code": "271650006"
+   }
+  ],
+  "text": "Diastolic blood pressure"
+ },
+ "subject": {
+  "reference": "Patient/6d026ec1-74c6-4cfa-bf43-d14c06514a62",
+  "type": "Patient",
+  "display": "Otieno Wanjiku (OpenMRS ID: 1001Y6H)"
+ },
+ "encounter": {
+  "reference": "Encounter/4891af85-044b-4951-8e31-daaf59f92abd",
+  "type": "Encounter"
+ },
+ "effectiveDateTime": "2026-02-09T00:03:25+00:00",
+ "issued": "2026-12-19T09:54:39.000+00:00",
+ "valueQuantity": {
+  "value": 73,
+  "unit": "mmHg",
+  "system": "http://unitsofmeasure.org",
+  "code": "mmHg"
+ },
+ "interpretation": [
+  {
+   "coding": [
+    {
+     "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+     "code": "N",
+     "display": "Normal"
+    }
+   ],
+   "text": "Normal"
+  }
+ ],
+ "referenceRange": [
+  {
+   "low": {
+    "value": 60
+   },
+   "high": {
+    "value": 80
+   },
+   "type": {
+    "coding": [
+     {
+      "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning",
+      "code": "normal"
+     }
+    ]
+   }
+  },
+  {
+   "low": {
+    "value": 50
+   },
+   "high": {
+    "value": 110
+   },
+   "type": {
+    "coding": [
+     {
+      "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning",
+      "code": "treatment"
+     }
+    ]
+   }
+  },
+  {
+   "low": {
+    "value": 0
+   },
+   "high": {
+    "value": 150
+   },
+   "type": {
+    "coding": [
+     {
+      "system": "http://fhir.openmrs.org/ext/obs/reference-range",
+      "code": "absolute"
+     }
+    ]
+   }
+  }
+ ]
+}

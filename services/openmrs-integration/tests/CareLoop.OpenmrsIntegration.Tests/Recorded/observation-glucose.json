@@ -1,0 +1,89 @@
+{
+ "resourceType": "Observation",
+ "id": "40f1dc4a-d3a9-4315-a703-129c1006d9d8",
+ "meta": {
+  "versionId": "1797674078000",
+  "lastUpdated": "2026-12-19T09:54:38.000+00:00"
+ },
+ "text": {
+  "status": "generated",
+  "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><table class=\"hapiPropertyTable\"><tbody><tr><td>Id:</td><td>40f1dc4a-d3a9-4315-a703-129c1006d9d8</td></tr><tr><td>Status:</td><td>FINAL</td></tr><tr><td>Category:</td><td> Laboratory </td></tr><tr><td>Code:</td><td>Serum glucose</td></tr><tr><td>Subject:</td><td><a href=\"http://localhost:8080/openmrs/ws/fhir2/R4/Patient/1ee1eff3-4025-40f2-afa0-9081196e803a\">Odhiambo Onyango (OpenMRS ID: 1001Y0X)</a></td></tr><tr><td>Encounter:</td><td><a href=\"http://localhost:8080/openmrs/ws/fhir2/R4/Encounter/b57607b4-f801-4e30-99e2-38c32171c8d6\">Encounter/b57607b4-f801-4e30-99e2-38c32171c8d6</a></td></tr><tr><td>Effective:</td><td> 24 December 2025 12:25:16 </td></tr><tr><td>Issued:</td><td>19/12/2026 09:54:38 AM</td></tr><tr><td>Value:</td><td>94 mg/dl </td></tr><tr><td>Interpretation:</td><td> Normal </td></tr><tr><td>Reference Ranges:</td><td><table class=\"subPropertyTable\"><tbody><tr><th>-</th><th>Low</th><th>High</th><th>Type</th><th>Applies To</th><th>Age</th></tr><tr><td>1</td><td>0 </td><td/><td> absolute </td><td/><td> - </td></tr></tbody></table></td></tr></tbody></table></div>"
+ },
+ "status": "final",
+ "category": [
+  {
+   "coding": [
+    {
+     "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+     "code": "laboratory",
+     "display": "Laboratory"
+    }
+   ]
+  }
+ ],
+ "code": {
+  "coding": [
+   {
+    "code": "887AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "display": "Serum glucose"
+   },
+   {
+    "system": "http://loinc.org",
+    "code": "2345-7"
+   },
+   {
+    "system": "https://cielterminology.org",
+    "code": "887"
+   },
+   {
+    "system": "http://snomed.info/sct/",
+    "code": "22569008"
+   }
+  ],
+  "text": "Serum glucose"
+ },
+ "subject": {
+  "reference": "Patient/1ee1eff3-4025-40f2-afa0-9081196e803a",
+  "type": "Patient",
+  "display": "Odhiambo Onyango (OpenMRS ID: 1001Y0X)"
+ },
+ "encounter": {
+  "reference": "Encounter/b57607b4-f801-4e30-99e2-38c32171c8d6",
+  "type": "Encounter"
+ },
+ "effectiveDateTime": "2025-12-24T12:25:16+00:00",
+ "issued": "2026-12-19T09:54:38.000+00:00",
+ "valueQuantity": {
+  "value": 94,
+  "unit": "mg/dl",
+  "system": "http://unitsofmeasure.org",
+  "code": "mg/dl"
+ },
+ "interpretation": [
+  {
+   "coding": [
+    {
+     "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+     "code": "N",
+     "display": "Normal"
+    }
+   ],
+   "text": "Normal"
+  }
+ ],
+ "referenceRange": [
+  {
+   "low": {
+    "value": 0
+   },
+   "type": {
+    "coding": [
+     {
+      "system": "http://fhir.openmrs.org/ext/obs/reference-range",
+      "code": "absolute"
+     }
+    ]
+   }
+  }
+ ]
+}

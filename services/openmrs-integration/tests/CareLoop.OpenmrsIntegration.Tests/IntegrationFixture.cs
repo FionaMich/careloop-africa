@@ -53,6 +53,8 @@ public sealed class IntegrationFixture : IAsyncLifetime
 
     public ProbeLedger Probe { get; } = new();
 
+    public FakeOpenmrs OpenMrs { get; } = new();
+
     public WebApplicationFactory<Program> App => factory ?? throw new InvalidOperationException("Fixture not started");
 
     public string AppConnectionString => ConnectionString($"{Database}_app_rw", AppPassword);
@@ -82,8 +84,12 @@ public sealed class IntegrationFixture : IAsyncLifetime
             web.UseSetting("ConnectionStrings:Migrations", ConnectionString($"{Database}_migrator", MigratorPassword));
             web.UseSetting("RabbitMq:Uri", rabbitMq.GetConnectionString());
             web.UseSetting("MigrateOnStartup", "true");
+            // OpenMRS is the in-memory fake below; tests run poll passes themselves, so the timer stays off.
+            web.UseSetting("OpenMrs:BaseUrl", "http://fake-openmrs/openmrs");
+            web.UseSetting("OpenMrs:PollingEnabled", "false");
             web.ConfigureServices(services =>
             {
+                services.AddHttpClient<OpenmrsClient>().ConfigurePrimaryHttpMessageHandler(() => OpenMrs);
                 services.ConfigureOpenTelemetryLoggerProvider(logs =>
                     logs.AddProcessor(new SimpleLogRecordExportProcessor(new CapturingExporter(ExportedLogs))));
                 services.AddSingleton(Probe);
