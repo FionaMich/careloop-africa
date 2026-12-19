@@ -51,6 +51,14 @@
       "escalateTo": "community",
       "source": "Same guideline: BP at or above 180/110 is a hypertensive urgency"
     },
+    "red-flag-glucose": {
+      "firstContactHours": 1,
+      "escalateDays": 1,
+      "closeDays": 7,
+      "firstOwner": "clinician",
+      "escalateTo": "community",
+      "source": "Unchanged from the red-flag-bp timer these loops ran on before issue #21; thresholds from Kenya diabetes guidelines 2018; WHO; clinician lead to confirm"
+    },
     "abnormal-glucose": {
       "firstContactHours": 24,
       "escalateDays": 3,

@@ -180,6 +180,7 @@ public static class WorklistPage
     public static string Why(Loop l) => l.Type switch
     {
         LoopType.RedFlagBp => $"Severe reading {l.TriggerValue}; needs same-day review",
+        LoopType.RedFlagGlucose => $"Glucose {l.TriggerValue}, red flag; needs same-day review",
         LoopType.AbnormalBp => $"Blood pressure {l.TriggerValue} above target",
         LoopType.AbnormalGlucose => $"Glucose {l.TriggerValue} above target",
         LoopType.HighViralLoad => $"Viral load {l.TriggerValue}, above threshold; adherence counselling due",

@@ -2,7 +2,7 @@ using CareLoop.Platform;
 
 namespace CareLoop.Loops.Domain;
 
-public enum LoopType { AbnormalBp, RedFlagBp, AbnormalGlucose, HighViralLoad, MissedVisit, MissedRefill, Referral, DataError }
+public enum LoopType { AbnormalBp, RedFlagBp, AbnormalGlucose, HighViralLoad, MissedVisit, MissedRefill, Referral, DataError, RedFlagGlucose }
 
 /// <summary>Pending: a community referral for a patient the facility has not registered yet (EC-LOOP-08).</summary>
 public enum LoopStatus { Pending, Open, Contacted, Scheduled, Escalated, Closed }
@@ -16,7 +16,7 @@ public static class Severity
 {
     public static int Of(LoopType type) => type switch
     {
-        LoopType.RedFlagBp => 1,
+        LoopType.RedFlagBp or LoopType.RedFlagGlucose => 1,
         LoopType.HighViralLoad or LoopType.AbnormalBp or LoopType.AbnormalGlucose or LoopType.Referral => 2,
         LoopType.MissedVisit or LoopType.MissedRefill => 3,
         _ => 4,

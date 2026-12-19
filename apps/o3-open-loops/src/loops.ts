@@ -17,7 +17,7 @@ export const reasonsNeedingEvidence: ReadonlySet<string> = new Set(['Seen', 'Tra
 
 // The service writes types in kebab case (red-flag-bp); older rows carry the enum name (RedFlagBp). Both read the same.
 const typeWords: Record<string, string> = {
-  'red-flag-bp': 'Blood pressure: red flag', 'abnormal-bp': 'Blood pressure above threshold', 'abnormal-glucose': 'Glucose above threshold',
+  'red-flag-bp': 'Blood pressure: red flag', 'red-flag-glucose': 'Glucose: red flag', 'abnormal-bp': 'Blood pressure above threshold', 'abnormal-glucose': 'Glucose above threshold',
   'high-viral-load': 'Viral load above threshold', 'missed-visit': 'Missed visit', 'missed-refill': 'Missed refill', referral: 'Community referral', 'data-error': 'Possible data error',
 };
 const kebab = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();

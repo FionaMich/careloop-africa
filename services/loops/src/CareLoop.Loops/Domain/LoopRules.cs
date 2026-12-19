@@ -63,7 +63,7 @@ public sealed class LoopRules(IReadOnlyDictionary<string, decimal> values)
             }
             case GlucoseCode when m.Value is { } g:
                 if (g > V("glucose.impossible.above") || g < 0) return new(LoopType.DataError, "glucose-impossible", $"{g} mmol/L");
-                if (g >= V("glucose.redflag.high") || g < V("glucose.redflag.low")) return new(LoopType.RedFlagBp, g >= V("glucose.redflag.high") ? "glucose-very-high" : "glucose-low", $"{g} mmol/L");
+                if (g >= V("glucose.redflag.high") || g < V("glucose.redflag.low")) return new(LoopType.RedFlagGlucose, g >= V("glucose.redflag.high") ? "glucose-very-high" : "glucose-low", $"{g} mmol/L");
                 if (g >= V("glucose.abnormal")) return new(LoopType.AbnormalGlucose, "glucose-above-target", $"{g} mmol/L");
                 return null;
             case ViralLoadCode when m.Value is { } vl:
@@ -85,6 +85,7 @@ public sealed class LoopRules(IReadOnlyDictionary<string, decimal> values)
     {
         LoopType.AbnormalBp => "abnormal-bp",
         LoopType.RedFlagBp => "red-flag-bp",
+        LoopType.RedFlagGlucose => "red-flag-glucose",
         LoopType.AbnormalGlucose => "abnormal-glucose",
         LoopType.HighViralLoad => "high-viral-load",
         LoopType.MissedVisit => "missed-visit",
