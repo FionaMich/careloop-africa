@@ -22,6 +22,30 @@ public sealed class LoopRulesTests
         Assert.Equal("182/112", c.TriggerValue);
     }
 
+    [Theory]
+    [Trait("Category", "Regression")]
+    [InlineData(3.2, "glucose-low")]
+    [InlineData(22.0, "glucose-very-high")]
+    public void A_red_flag_glucose_is_its_own_loop_type_never_a_blood_pressure_emergency(double value, string reason)
+    {
+        // A glucose of 3.2 mmol/L reached the chart as "Blood pressure: red flag" and the loop metrics as RedFlagBp (issue #21).
+        var c = Rules.Evaluate(new Measurement(LoopRules.GlucoseCode, (decimal)value, null, null));
+        Assert.Equal(("RedFlagGlucose", reason), (c!.Type.ToString(), c.ReasonCode));
+    }
+
+    [Theory]
+    [InlineData("ke")]
+    [InlineData("za")]
+    [InlineData("ng")]
+    public void Every_loop_type_takes_its_own_timers_from_every_pack(string market)
+    {
+        // LoopRules.Key falls back to the data-error timers, so a type missing from it would silently borrow them.
+        var pack = MarketPack.Load(market);
+        var keys = Enum.GetValues<LoopType>().Select(LoopRules.Key).ToList();
+        Assert.Equal(keys.Count, keys.Distinct().Count());
+        Assert.All(keys, k => Assert.True(pack.Timers.ContainsKey(k), $"{market} has no timer for {k}"));
+    }
+
     [Fact]
     public void Otieno_viral_load_of_12000_opens_a_high_viral_load_loop()
     {

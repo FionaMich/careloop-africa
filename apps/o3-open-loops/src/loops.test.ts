@@ -62,3 +62,8 @@ test('breakdowns count per label largest first and per day oldest first', () => 
   assert.deepEqual(countBy(loops, (l) => l.type), [{ label: 'referral', count: 2 }, { label: 'red-flag-bp', count: 1 }]);
   assert.deepEqual(openedPerDay(loops, new Date('2026-12-17T20:00:00Z'), 3), [{ day: '2026-12-15', count: 1 }, { day: '2026-12-16', count: 0 }, { day: '2026-12-17', count: 2 }]);
 });
+
+test('a red-flag glucose reads as glucose, never as blood pressure (issue #21)', () => {
+  assert.equal(describe({ type: 'red-flag-glucose', triggerValue: '3.2 mmol/L', reasonCode: 'glucose-low' }), 'Glucose: red flag (3.2 mmol/L, rule glucose-low)');
+  assert.equal(describe({ type: 'RedFlagGlucose', triggerValue: '22 mmol/L', reasonCode: 'glucose-very-high' }), 'Glucose: red flag (22 mmol/L, rule glucose-very-high)');
+});

@@ -109,7 +109,7 @@ public sealed class MarketPackContractTests
         Assert.True(pack.Thresholds.Glucose.RedFlagHigh > pack.Thresholds.Glucose.Abnormal);
     }
 
-    public static readonly string[] LoopTypes = ["abnormal-bp", "red-flag-bp", "abnormal-glucose", "high-viral-load", "missed-visit", "missed-refill", "referral", "data-error"];
+    public static readonly string[] LoopTypes = ["abnormal-bp", "red-flag-bp", "abnormal-glucose", "red-flag-glucose", "high-viral-load", "missed-visit", "missed-refill", "referral", "data-error"];
 
     [Theory]
     [InlineData("ke", "0712 345 678", "+254712345678")]
