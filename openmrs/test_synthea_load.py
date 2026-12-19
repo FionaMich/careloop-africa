@@ -1,5 +1,5 @@
 """Regression tests for the Synthea loader. Run: python3 -m unittest -v test_synthea_load"""
-import json, os, tempfile, threading, unittest
+import json, os, signal, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import synthea_load
@@ -159,3 +159,27 @@ class RepairTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StopMidRunTests(unittest.TestCase):
+    def test_a_stop_saves_every_patient_already_loaded_and_starts_no_more(self):
+        state_file, state = os.path.join(tempfile.mkdtemp(), "state.json"), {}
+        original_load, original_state = synthea_load.load, synthea_load.STATE
+
+        def load(pat, index, ids, state):
+            if index == 2:
+                signal.raise_signal(signal.SIGINT)
+            time.sleep(0.2)
+            with synthea_load.lock:
+                state[pat["id"]] = f"ref-{index}"
+            return "loaded"
+
+        synthea_load.load, synthea_load.STATE = load, state_file
+        try:
+            with self.assertRaises(KeyboardInterrupt):
+                synthea_load.load_all([(i, {"id": f"p{i}"}) for i in range(1, 11)], {}, state, workers=1)
+        finally:
+            synthea_load.load, synthea_load.STATE = original_load, original_state
+        self.assertEqual(state, json.load(open(state_file)), "every patient loaded before the stop is in the state file")
+        self.assertIn("p2", state)
+        self.assertNotIn("p10", state, "no new patient is started after the stop")

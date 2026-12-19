@@ -217,7 +217,9 @@ services:
       OMRS_CONFIG_CONNECTION_PASSWORD: openmrs_local
       # Local only: a write waits until the search index can see it, not for Lucene to flush to disk (the default,
       # write-sync, made every patient and encounter wait on a laptop disk flush: about 2 patients a minute in bulk).
-      OMRS_JAVA_SERVER_OPTS: "-Dhibernate.search.indexing.plan.synchronization.strategy=read-sync"
+      # Lucene commits (each one an fsync) every 30 s, not every second; a crash loses only index entries, which
+      # OpenMRS rebuilds from the database (issue #13).
+      OMRS_JAVA_SERVER_OPTS: "-Dhibernate.search.indexing.plan.synchronization.strategy=read-sync -Dhibernate.search.backend.io.commit_interval=30000"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/openmrs"]
       timeout: 5s

@@ -14,7 +14,7 @@ Reads Synthea's CSV export (patients, observations, conditions), which is a frac
 Idempotent: a state file maps each Synthea id to its OpenMRS uuid, so a second run adds only what is new.
 Standard library only, like seed.py. Usage: make seed-synthea MARKET=ke POPULATION=2000
 """
-import csv, hashlib, json, os, sys, threading, time
+import csv, hashlib, json, os, signal, sys, threading, time
 from urllib.parse import quote
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -199,7 +199,27 @@ def numbered(files, state):
     return list(enumerate((p for p in files if p["id"] not in state), len(state) + 1))
 
 
+def load_all(todo, ids, state, workers=WORKERS):
+    """Loads (number, patient) pairs. A stop (Ctrl-C or SIGTERM) lets the patients in flight finish and saves the state
+    file before it exits, so no patient OpenMRS holds is left out of it and loaded twice by the next run."""
+    counts = {}
+    pool = ThreadPoolExecutor(workers)
+    try:
+        for i, result in enumerate(pool.map(lambda a: load(a[1], a[0], ids, state), todo), 1):
+            counts[result] = counts.get(result, 0) + 1
+            if i % 100 == 0:
+                print(f"{i} new {counts}", flush=True)
+                with lock:
+                    json.dump(state, open(STATE, "w"))
+    finally:
+        pool.shutdown(cancel_futures=True)
+        with lock:
+            json.dump(state, open(STATE, "w"))
+    return counts
+
+
 def main():
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     seed.wait_for_openmrs()
     if not os.path.exists(os.path.join(SOURCE, "patients.csv")):
         sys.exit(f"no Synthea CSV export in {SOURCE}")
@@ -217,17 +237,9 @@ def main():
                 counts[result] = counts.get(result, 0) + 1
                 if i % 100 == 0 or i == len(loaded):
                     print(f"repair {i}/{len(loaded)} {counts}", flush=True)
-    counts = {"skipped": len(files) - len(numbered(files, state))}
-    with ThreadPoolExecutor(WORKERS) as pool:
-        for i, result in enumerate(pool.map(lambda a: load(a[1], a[0], ids, state), numbered(files, state)), 1):
-            counts[result] = counts.get(result, 0) + 1
-            if i % 100 == 0:
-                print(f"{i} new {counts}", flush=True)
-                with lock:
-                    json.dump(state, open(STATE, "w"))
+    counts = load_all(numbered(files, state), ids, state)
+    counts["skipped"] = len(files) - sum(counts.values())
     print(f"done {counts}", flush=True)
-    with lock:
-        json.dump(state, open(STATE, "w"))
     status, body = call("POST", f"{INTEGRATION}/v1/poll", {}, auth=False)
     print("poll:", status, body)
 
