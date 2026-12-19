@@ -20,16 +20,18 @@ public static partial class FhirMapper
     public static string? CodeOf(CodeableConcept? concept)
     {
         if (concept is null) return null;
-        foreach (var c in concept.Coding)
-        {
-            if (c.System?.Contains("loinc", StringComparison.OrdinalIgnoreCase) == true && c.Code is not null) return c.Code;
-        }
-
+        // OpenMRS's own CIEL concept decides first: its LOINC cross-maps name a neighbour of the reading the rules know
+        // (2345-7 serum glucose for 887, 35094-2 for the 5086 diastolic), and taking those dropped every one (issue #15).
         foreach (var c in concept.Coding)
         {
             if (c.Code is null) continue;
             if (c.System?.Contains("ciel", StringComparison.OrdinalIgnoreCase) == true && Ciel.TryGetValue(c.Code, out var mapped)) return mapped;
             if (CielUuid().Match(c.Code) is { Success: true } m && Ciel.TryGetValue(m.Groups[1].Value, out var fromUuid)) return fromUuid;
+        }
+
+        foreach (var c in concept.Coding)
+        {
+            if (c.System?.Contains("loinc", StringComparison.OrdinalIgnoreCase) == true && c.Code is not null) return c.Code;
         }
 
         return concept.Coding.FirstOrDefault()?.Code;

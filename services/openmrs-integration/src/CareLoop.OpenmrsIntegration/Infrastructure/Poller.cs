@@ -69,10 +69,11 @@ public sealed class PollPass(OpenmrsClient client, IDbContextOutbox<OpenmrsInteg
                 errors[type] = e.Message;
                 logger.LogWarning("OpenMRS poll of {ResourceType} failed: {Reason}; cursor kept", type, e.Message);
             }
-
-            await outbox.SaveChangesAndFlushMessagesAsync(ct);
         }
 
+        // Once per pass: a Wolverine outbox sends what it holds at its first flush and only stores what comes after, so
+        // a flush per type left every event after the first type in the outbox table, never sent (issue #14).
+        await outbox.SaveChangesAndFlushMessagesAsync(ct);
         return new PollReport(read, published, errors);
     }
 

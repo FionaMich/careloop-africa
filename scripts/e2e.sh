@@ -6,7 +6,12 @@ G=${GATEWAY:-http://localhost:8080}
 step() { printf '%-60s' "$1"; }
 ok() { echo ok; }
 
-step "poll OpenMRS once"; curl -fsS -X POST "$G/openmrs-integration/v1/poll" >/dev/null; ok
+# The background poller reads OpenMRS every 20 s. A first poll on a fresh OpenMRS walks all of its demo data and
+# outlives the gateway's timeout, so the journey waits for the outcome instead of forcing a poll (issue #9).
+step "OpenMRS -> FHIR -> loops: Otieno's viral load opens a loop"
+for i in $(seq 1 120); do curl -fsS -m 30 "$G/loops/v1/worklist" 2>/dev/null | grep -q '"high-viral-load"' && break; sleep 10; done
+curl -fsS -m 30 "$G/loops/v1/worklist" | grep -q '"high-viral-load"' || { echo "no viral load loop after 20 minutes"; exit 1; }
+echo "ok (within $((i * 10)) s)"
 step "worklist has at least one open loop"; n=$(curl -fsS "$G/loops/v1/worklist" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(sum(len(p.get("loops",[])) for p in (d if isinstance(d,list) else d.get("patients",d.get("items",[])))))'); test "$n" -ge 1; echo "ok ($n)"
 step "run the loop clock so first contacts go out"; curl -fsS -X POST "$G/loops/v1/clock/tick" >/dev/null; ok
 step "no message text names a condition, medicine, clinic type or result"
