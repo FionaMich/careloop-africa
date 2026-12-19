@@ -41,7 +41,7 @@ jobs:
       - name: wait for the gateway and OpenMRS
         run: |
           for i in $(seq 1 120); do
-            curl -fsS localhost:8080/health/ready >/dev/null 2>&1 && curl -fsS -o /dev/null localhost:8090/openmrs/ws/rest/v1/session && break
+            curl -fsS localhost:8080/health/ready >/dev/null 2>&1 && curl -fsS -u admin:Admin123 localhost:8090/openmrs/ws/rest/v1/session | grep -q '"authenticated":true' && break
             sleep 10
           done
           curl -fsS localhost:8080/health/ready
@@ -55,11 +55,13 @@ jobs:
           cache: npm
           cache-dependency-path: tests/web/package-lock.json
       - name: Playwright
+        id: playwright
         working-directory: tests/web
         run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium && npx playwright test
       - uses: astral-sh/setup-uv@v6
+        if: (success() || failure()) && steps.playwright.outcome != 'skipped'
       - name: Selenium on the same Chromium
-        if: success() || failure()
+        if: (success() || failure()) && steps.playwright.outcome != 'skipped'
         working-directory: tests/selenium
         run: |
           uv venv -q .venv && uv pip install -q --python .venv/bin/python -r pyproject.toml

@@ -82,6 +82,8 @@ jobs:
         run: node --test apps/design-tokens/contrast.test.mjs
       - name: OpenMRS 3 module logic
         run: node --test apps/o3-open-loops/src/*.test.ts
+      - name: seed and Synthea loader regression tests
+        run: cd openmrs && python3 -m unittest -v test_seed
       - name: edge-case report
         run: |
           set -o pipefail

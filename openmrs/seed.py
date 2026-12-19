@@ -27,9 +27,14 @@ def call(method, url, body=None, auth=True, ok=(200, 201)):
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             text = r.read().decode()
-            return r.status, (json.loads(text) if text else None)
+            try:
+                return r.status, (json.loads(text) if text else None)
+            except ValueError:  # OpenMRS answers 200 with an HTML page while it is still starting (issue #9)
+                return 503, text[:400]
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode()[:400]
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        return 503, str(e)
 
 
 def rest(path, **q):
@@ -42,7 +47,7 @@ def rest(path, **q):
 def wait_for_openmrs():
     for _ in range(120):
         status, body = rest("session")
-        if status == 200 and body.get("authenticated"):
+        if status == 200 and isinstance(body, dict) and body.get("authenticated"):
             return
         time.sleep(10)
     sys.exit("OpenMRS did not come up")
