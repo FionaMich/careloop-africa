@@ -78,8 +78,8 @@ public sealed class CareDeskTests(IntegrationFixture fixture)
     {
         using var client = fixture.App.CreateClient();
         var (patientRef, _) = await PatientAsync(client);
-        var closed = new LoopClosed(Guid.NewGuid(), patientRef, "HighBloodPressure", "Resolved", "Observation/obs-1");
-        var noEvidence = new LoopClosed(Guid.NewGuid(), patientRef, "HighBloodPressure", "Resolved", null);
+        var closed = new LoopClosed(Guid.NewGuid(), patientRef, "AbnormalBp", "Seen", "Observation/obs-1");
+        var noEvidence = new LoopClosed(Guid.NewGuid(), patientRef, "AbnormalBp", "Seen", null);
 
         await HandleAsync(closed);
         await HandleAsync(closed);
@@ -90,6 +90,23 @@ public sealed class CareDeskTests(IntegrationFixture fixture)
         var reward = Assert.Single(rewards);
         Assert.Equal((RewardKind.Airtime, RewardStatus.Proposed, closed.LoopId), (reward.Kind, reward.Status, reward.LoopId));
         Assert.Equal(MarketPack.Current().Rewards!.Airtime, reward.Amount);
+    }
+
+    [Theory, Trait("Category", "EdgeCase"), Trait("Category", "Regression")]
+    [InlineData("Died")]
+    [InlineData("Duplicate")]
+    [InlineData("Declined")]
+    [InlineData("DataErrorResolved")]
+    public async Task EC_MSG_026_a_loop_closed_for_any_reason_but_care_given_proposes_no_reward_even_with_evidence(string reason)
+    {
+        using var client = fixture.App.CreateClient();
+        var (patientRef, _) = await PatientAsync(client);
+
+        await HandleAsync(new LoopClosed(Guid.NewGuid(), patientRef, "AbnormalBp", reason, "Patient/deceased-record"));
+
+        await using var scope = fixture.App.Services.CreateAsyncScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<MessagingDb>().Rewards.AnyAsync(r => r.PatientRef == patientRef, Ct),
+            $"a loop closed as {reason} proposed airtime to the patient's phone (issue #19)");
     }
 
     [Fact, Trait("Category", "EdgeCase")]
@@ -349,7 +366,7 @@ public sealed class CareDeskTests(IntegrationFixture fixture)
 
     private async Task<Guid> ProposedRewardAsync(string patientRef)
     {
-        var closed = new LoopClosed(Guid.NewGuid(), patientRef, "MissedVisit", "Resolved", "Encounter/enc-1");
+        var closed = new LoopClosed(Guid.NewGuid(), patientRef, "MissedVisit", "Seen", "Encounter/enc-1");
         await HandleAsync(closed);
         await using var scope = fixture.App.Services.CreateAsyncScope();
         return (await scope.ServiceProvider.GetRequiredService<MessagingDb>().Rewards.SingleAsync(r => r.LoopId == closed.LoopId, Ct)).Id;
