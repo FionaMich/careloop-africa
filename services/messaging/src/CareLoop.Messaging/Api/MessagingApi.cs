@@ -156,13 +156,13 @@ public static class MessagingApi
         }
 
         var reply = await DriveMenuAsync(db, pack, consent, $"sms:{consent.PhoneHash}", text, clock, ct);
-        var latest = reply.Choice is null ? null : await LatestLoopAsync(db, consent.PatientRef, ct);
-        if (reply.Choice is not null && latest is { } loopId)
+        var latest = reply.Choice is null ? null : await LatestLoopAsync(db, consent.PhoneHash, ct);
+        if (reply.Choice is not null && latest is { } answered)
         {
-            await outbox.PublishAsync(new PatientReplied(loopId, consent.PatientRef, reply.Choice, reply.Day, Sender.Channel));
+            await outbox.PublishAsync(new PatientReplied(answered.LoopId, answered.PatientRef, reply.Choice, reply.Day, Sender.Channel));
         }
 
-        if (reply.Choice == "CallMeBack") await desk.QueueCallAsync(consent.PatientRef, latest, Sender.Channel, ct);
+        if (reply.Choice == "CallMeBack") await desk.QueueCallAsync(latest?.PatientRef ?? consent.PatientRef, latest?.LoopId, Sender.Channel, ct);
 
         var answer = new Message { PatientRef = consent.PatientRef, TemplateKey = "menu-reply", Language = consent.Language, Channel = Sender.Channel, Status = MessageStatus.Queued, CreatedAt = clock.GetUtcNow() };
         db.Messages.Add(answer);
@@ -205,13 +205,13 @@ public static class MessagingApi
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), pack.Zone).Date);
         var reply = Menu.Answer(pack, consent.Language, r.Text, today, null);
         session.Ended = !reply.Continue;
-        var latest = reply.Choice is null ? null : await LatestLoopAsync(db, consent.PatientRef, ct);
-        if (reply.Choice is not null && latest is { } loopId)
+        var latest = reply.Choice is null ? null : await LatestLoopAsync(db, consent.PhoneHash, ct);
+        if (reply.Choice is not null && latest is { } answered)
         {
-            await outbox.PublishAsync(new PatientReplied(loopId, consent.PatientRef, reply.Choice, reply.Day, "ussd"));
+            await outbox.PublishAsync(new PatientReplied(answered.LoopId, answered.PatientRef, reply.Choice, reply.Day, "ussd"));
         }
 
-        if (reply.Choice == "CallMeBack") await desk.QueueCallAsync(consent.PatientRef, latest, "ussd", ct);
+        if (reply.Choice == "CallMeBack") await desk.QueueCallAsync(latest?.PatientRef ?? consent.PatientRef, latest?.LoopId, "ussd", ct);
 
         await outbox.SaveChangesAndFlushMessagesAsync(ct);
         return Results.Text((reply.Continue ? "CON " : "END ") + reply.Text, "text/plain; charset=utf-8");
@@ -235,6 +235,16 @@ public static class MessagingApi
         return reply;
     }
 
-    private static Task<Guid?> LatestLoopAsync(MessagingDb db, string patientRef, CancellationToken ct) =>
-        db.Messages.Where(m => m.PatientRef == patientRef && m.LoopId != null && (m.Status == MessageStatus.Sent || m.Status == MessageStatus.Delivered)).OrderByDescending(m => m.CreatedAt).Select(m => m.LoopId).FirstOrDefaultAsync(ct);
+    /// <summary>A reply answers the last loop message this phone received, whichever of the patients sharing it was addressed
+    /// (issue #16): the consent the menu serves can belong to someone whose own last loop is already closed.</summary>
+    private static async Task<(Guid LoopId, string PatientRef)?> LatestLoopAsync(MessagingDb db, string phoneHash, CancellationToken ct)
+    {
+        var latest = await db.Messages
+            .Where(m => m.LoopId != null && (m.Status == MessageStatus.Sent || m.Status == MessageStatus.Delivered)
+                        && db.Consents.Any(c => c.PhoneHash == phoneHash && c.PatientRef == m.PatientRef))
+            .OrderByDescending(m => m.CreatedAt)
+            .Select(m => new { m.LoopId, m.PatientRef })
+            .FirstOrDefaultAsync(ct);
+        return latest is null ? null : (latest.LoopId!.Value, latest.PatientRef);
+    }
 }

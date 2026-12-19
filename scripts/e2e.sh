@@ -24,11 +24,13 @@ assert not bad, bad
 print("ok (%d messages)" % len(texts))'
 step "USSD: choose a day and confirm"
 for text in "" "2" "2*1" "2*1*1"; do
-  out=$(curl -fsS -X POST "$G/messaging/v1/ussd" --data-urlencode "sessionId=e2e-$$" --data-urlencode "phoneNumber=+254700000101" --data-urlencode "serviceCode=*384#" --data-urlencode "text=$text")
+  # The JSON route the phone simulator uses; the form-encoded Africa's Talking callback is behind its token.
+  out=$(curl -fsS -X POST "$G/messaging/v1/ussd" -H 'content-type: application/json' -d "{\"sessionId\":\"e2e-$$\",\"phoneNumber\":\"+254700000101\",\"text\":\"$text\"}")
 done
 case "$out" in END*) ok;; *) echo "failed: $out"; exit 1;; esac
 step "Wanjiku's loop is now Scheduled"; sleep 3
-curl -fsS "$G/loops/v1/worklist" | grep -q '"Scheduled"' && ok
+# `cmd && ok` never fails under set -e, so this step passed without checking anything since it was written (issue #16).
+curl -fsS "$G/loops/v1/worklist" | grep -q '"Scheduled"' || { echo "failed: no loop is Scheduled after the USSD confirm"; exit 1; }; ok
 step "canary values never appear in service logs"
 if docker compose logs --no-color 2>/dev/null | grep -qE "Zzyzx|\+000700999001|CANARY-0001"; then echo "LEAK"; exit 1; fi; ok
 echo "journey complete"
