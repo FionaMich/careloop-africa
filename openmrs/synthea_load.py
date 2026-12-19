@@ -150,6 +150,12 @@ def load(pat, index, ids, state):
     return "loaded"
 
 
+def numbered(files, state):
+    """Patients not yet loaded, numbered on from the ones that are: the number picks the phone, so a later run never
+    reuses a number an earlier run gave someone else."""
+    return list(enumerate((p for p in files if p["id"] not in state), len(state) + 1))
+
+
 def main():
     seed.wait_for_openmrs()
     if not os.path.exists(os.path.join(SOURCE, "patients.csv")):
@@ -160,14 +166,17 @@ def main():
     files = read_population(ids["concepts"])[:LIMIT]
     print(f"{len(files)} living patients with readings in the last {DAYS} days", flush=True)
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
-    counts = {}
+    counts = {"skipped": len(files) - len(numbered(files, state))}
     with ThreadPoolExecutor(WORKERS) as pool:
-        for i, result in enumerate(pool.map(lambda a: load(a[1], a[0], ids, state), enumerate(files, 1)), 1):
+        for i, result in enumerate(pool.map(lambda a: load(a[1], a[0], ids, state), numbered(files, state)), 1):
             counts[result] = counts.get(result, 0) + 1
-            if i % 100 == 0 or i == len(files):
-                print(f"{i}/{len(files)} {counts}", flush=True)
+            if i % 100 == 0:
+                print(f"{i} new {counts}", flush=True)
                 with lock:
                     json.dump(state, open(STATE, "w"))
+    print(f"done {counts}", flush=True)
+    with lock:
+        json.dump(state, open(STATE, "w"))
     status, body = call("POST", f"{INTEGRATION}/v1/poll", {}, auth=False)
     print("poll:", status, body)
 

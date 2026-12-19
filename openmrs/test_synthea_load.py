@@ -20,5 +20,19 @@ class AppendModeCsvTests(unittest.TestCase):
         self.assertEqual(("F", "1946-03-29", ""), (headless[0]["GENDER"], headless[0]["BIRTHDATE"], headless[0]["DEATHDATE"]))
 
 
+class PhoneNumberingTests(unittest.TestCase):
+    def test_a_second_run_numbers_new_patients_after_the_ones_already_loaded(self):
+        files = [{"id": x} for x in "abcde"]
+        state = {"a": "uuid-a", "c": "uuid-c", "e": "uuid-e"}
+        self.assertEqual([(4, {"id": "b"}), (5, {"id": "d"})], synthea_load.numbered(files, state))
+
+    def test_no_two_patients_across_two_runs_share_a_phone(self):
+        first = synthea_load.numbered([{"id": f"p{i}"} for i in range(50)], {})
+        state = {p["id"]: "uuid" for _, p in first}
+        second = synthea_load.numbered([{"id": f"p{i}"} for i in range(0, 120, 2)], state)
+        phones = [synthea_load.local_person({"id": p["id"], "gender": "F", "birthDate": "1970-01-01"}, n)["phone"] for n, p in first + second]
+        self.assertEqual(len(phones), len(set(phones)))
+
+
 if __name__ == "__main__":
     unittest.main()
